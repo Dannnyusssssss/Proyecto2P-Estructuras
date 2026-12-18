@@ -18,8 +18,8 @@
 #include <sstream>
 #include <iomanip>
 #include <ctime>
-#include <cstdlib>   // para system(); solo se usa para configurar la consola en Windows
-#include <fstream>   // para leer y escribir registros.txt (decisión 42); solo se usa en este archivo
+#include <cstdlib>   // para system(): configura la consola y consulta la tarjeta gráfica en Windows
+#include <fstream>   // para registros.txt (decisión 42) y el resultado de la tarjeta gráfica (52); solo en este archivo
 
 ////////////////////////////////////////////////////////////////////////
 // Name:       Menu::Menu()
@@ -29,7 +29,9 @@
 
 // Crea el sistema con new; el menú es su dueño.
 // Todavía no se leyó registros.txt, así que la numeración empieza en 0.
-Menu::Menu() : sistema(new SistemaAsistencia()), ultimoNumeroRegistro(0)
+// La tarjeta gráfica tampoco se consulta aquí, sino en iniciar(): hasta entonces rige el modo básico.
+Menu::Menu() : sistema(new SistemaAsistencia()), ultimoNumeroRegistro(0), modoAvanzado(false),
+               dibujoActual(DIBUJO_ARBOL)
 {
 }
 
@@ -62,6 +64,12 @@ void Menu::iniciar(void)
    // "> nul" oculta el mensaje "Página de códigos activa: 65001".
    system("chcp 65001 > nul");
 #endif
+
+   // Decisión 52: se lee la tarjeta gráfica una sola vez y con ella se elige el modo de dibujo
+   std::string tarjeta = leerTarjetaGrafica();
+   modoAvanzado = esModoAvanzado(tarjeta);
+   std::cout << "Tarjeta gráfica: " << (tarjeta.empty() ? "no detectada" : tarjeta)
+             << " (modo " << (modoAvanzado ? "avanzado" : "básico") << ")" << std::endl;
 
    // Decisión 42: antes de mostrar el menú se recuperan las operaciones guardadas en registros.txt
    cargarRegistros();
@@ -391,41 +399,31 @@ void Menu::menuProfesor(void)
          // Se muestran antes de registrar, para que el profesor sepa con qué datos se evalúa su registro
          std::cout << "Fecha: " << fecha << " · Hora: " << hora->toString() << std::endl;
 
-         // Primera barrera contra los fines de semana, con la fecha del reloj: se avisa con un mensaje
-         // específico y se vuelve al menú.
-         // El sistema repite esta comprobación en registrarEntrada y registrarSalida como protección
-         if (Validador::esFinDeSemana(fecha))
+         // Primera barrera (decisión 50): se busca el motivo concreto por el que el registro no se podría
+         // hacer, incluido el fin de semana. Si hay uno, se muestra y no se intenta registrar.
+         // El sistema repite todas las reglas en registrarEntrada y registrarSalida como protección
+         bool esEntrada = (opcion == 1);
+         std::string motivo = motivoRechazo(sistema, cedula, fecha, hora, esEntrada);
+
+         if (!motivo.empty())
          {
-            std::cout << "No se puede registrar asistencia en sábado ni domingo." << std::endl;
-            delete hora;   // la hora ya se creó: se libera antes de volver al menú
-            continue;
+            std::cout << "Registro rechazado: " << motivo << std::endl;
          }
-
          // El sistema solo consulta la hora (la asistencia guarda su propia copia)
-         bool registrado = (opcion == 1)
-                         ? sistema->registrarEntrada(cedula, fecha, hora)
-                         : sistema->registrarSalida(cedula, fecha, hora);
-
-         if (registrado)
+         else if (esEntrada ? sistema->registrarEntrada(cedula, fecha, hora)
+                            : sistema->registrarSalida(cedula, fecha, hora))
          {
-            std::cout << ((opcion == 1) ? "Entrada" : "Salida") << " registrada: "
+            std::cout << (esEntrada ? "Entrada" : "Salida") << " registrada: "
                       << fecha << " a las " << hora->toString() << "." << std::endl;
             // Se guarda en registros.txt antes de liberar la hora (decisión 42)
-            guardarRegistro((opcion == 1) ? "ENTRADA" : "SALIDA",
+            guardarRegistro(esEntrada ? "ENTRADA" : "SALIDA",
                             "cedula=" + cedula + " | fecha=" + fecha + " | hora=" + hora->toString());
-         }
-         else if (opcion == 1)
-         {
-            // La cédula ya se validó y la fecha y la hora son del reloj: el rechazo es por una regla de negocio
-            std::cout << "Registro rechazado: verifique que el profesor esté registrado, que tenga una franja "
-                         "que empiece a esa hora, que esté dentro de los 10 minutos de inicio y que no haya "
-                         "registrado ya esta entrada." << std::endl;
          }
          else
          {
-            std::cout << "Registro rechazado: verifique que el profesor esté registrado, que esté dentro de "
-                         "los 10 minutos después del fin de su franja, que haya registrado la entrada de esa "
-                         "franja en esa fecha y que no haya registrado ya la salida." << std::endl;
+            // No debería ocurrir: el menú y el sistema usan las mismas reglas. Se avisa igual para
+            // no dejar al profesor creyendo que su registro quedó guardado
+            std::cout << "Registro rechazado por las reglas del sistema." << std::endl;
          }
 
          delete hora;   // el menú creó la hora con leerHora y ya no la necesita
@@ -443,6 +441,241 @@ void Menu::menuProfesor(void)
    }
 }
 
+// Agregado en la ampliación (decisión 52).
+// Busca las tres marcas dentro del nombre, letra por letra en mayúsculas.
+bool Menu::esModoAvanzado(std::string tarjeta)
+{
+   // "NVIDIA GeForce" y "Nvidia" deben dar lo mismo. Conversión manual, sin <cctype> (regla 8)
+   for (std::string::size_type i = 0; i < tarjeta.length(); i++)
+   {
+      if (tarjeta[i] >= 'a' && tarjeta[i] <= 'z')
+      {
+         tarjeta[i] = tarjeta[i] - ('a' - 'A');
+      }
+   }
+   // find devuelve npos cuando el texto no contiene lo buscado
+   return tarjeta.find("NVIDIA") != std::string::npos
+       || tarjeta.find("AMD") != std::string::npos
+       || tarjeta.find("RADEON") != std::string::npos;
+}
+
+// Agregado en la ampliación (decisión 51).
+// Con 4 partes en 800 píxeles, cada una mide 200 y sus centros son 100, 300, 500 y 700.
+int Menu::posicionEnArea(int indice, int total, int tamano, int margen)
+{
+   if (total < 1)
+   {
+      return tamano / 2;
+   }
+   int util = tamano - 2 * margen;
+   // Se multiplica antes de dividir para no perder decimales; el centro de la parte i está
+   // a (2i + 1) mitades de parte del comienzo
+   return margen + (2 * indice + 1) * util / (2 * total);
+}
+
+// Agregado en la ampliación (decisión 51).
+// Calcula la letra que cabe a lo ancho y la que cabe a lo alto, y usa la menor de las dos.
+int Menu::tamanoLetra(int anchoCelda, int altoCelda, int letras)
+{
+   // Cada letra ocupa de ancho unos 0.6 de su alto; se cuentan 2 más para el borde de la caja
+   int porAncho = anchoCelda * 10 / (6 * (letras + 2));
+   // La caja mide casi 2 letras de alto; con 3 queda espacio para ver las líneas
+   int porAlto = altoCelda / 3;
+   int letra = (porAncho < porAlto) ? porAncho : porAlto;
+
+   // Menos de 8 píxeles no se lee y más de 22 no aporta nada
+   if (letra < 8)
+   {
+      return 8;
+   }
+   if (letra > 22)
+   {
+      return 22;
+   }
+   return letra;
+}
+
+// Agregado en la ampliación (decisión 52).
+// Ejecuta la consulta, que deja su resultado en un archivo temporal, lo lee y lo borra.
+std::string Menu::leerTarjetaGrafica(void) const
+{
+   std::string nombres;
+#ifdef _WIN32
+   // Las dos consultas piden el mismo dato a Windows; wmic es el respaldo porque las versiones nuevas
+   // de Windows ya no lo traen. En ambas:
+   //   "> archivo"  guarda el resultado en el temporal
+   //   "2> nul"     oculta los mensajes de error
+   //   "< nul"      evita que la consulta se lleve lo que el usuario escriba para el menú
+   std::string consultas[2] = {
+      "powershell -NoProfile -NonInteractive -Command \"(Get-CimInstance Win32_VideoController).Name\""
+      " > tarjeta_grafica.tmp 2> nul < nul",
+      "wmic path Win32_VideoController get Name > tarjeta_grafica.tmp 2> nul < nul"
+   };
+
+   // La segunda consulta solo se hace si la primera no dio ningún nombre
+   for (int i = 0; i < 2 && nombres.empty(); i++)
+   {
+      system((*(consultas + i)).c_str());
+
+      std::ifstream archivo("tarjeta_grafica.tmp");
+      std::string linea;
+      while (std::getline(archivo, linea))
+      {
+         // wmic escribe en UTF-16: cada letra lleva un byte 0 y el archivo empieza con los bytes FF FE.
+         // Se copian solo los bytes que son texto, sin el '\r' del fin de línea de Windows
+         std::string limpia;
+         for (std::string::size_type j = 0; j < linea.length(); j++)
+         {
+            unsigned char byte = static_cast<unsigned char>(linea[j]);
+            if (byte != 0 && byte != '\r' && byte < 0xFE)
+            {
+               limpia += linea[j];
+            }
+         }
+         // Los espacios de relleno del final tampoco son parte del nombre
+         while (!limpia.empty() && limpia[limpia.length() - 1] == ' ')
+         {
+            limpia.erase(limpia.length() - 1);
+         }
+
+         // "Name" es el título de la columna de wmic, no una tarjeta
+         if (limpia.empty() || limpia == "Name")
+         {
+            continue;
+         }
+         if (!nombres.empty())
+         {
+            nombres += " / ";   // una laptop suele tener dos: la integrada y la dedicada
+         }
+         nombres += limpia;
+      }
+   }   // al terminar cada vuelta se cierra el archivo, antes de volver a usarlo o de borrarlo
+
+   system("del tarjeta_grafica.tmp > nul 2> nul");
+#endif
+   return nombres;
+}
+
+// Agregado en la ampliación (decisión 51).
+// Repite la pregunta hasta recibir s o n.
+void Menu::preguntarVentana(int dibujo)
+{
+#ifdef _WIN32
+   std::string respuesta;
+   while (true)
+   {
+      std::cout << "¿Abrir en ventana? (s/n): ";
+      if (!std::getline(std::cin, respuesta))
+      {
+         return;   // se terminó la entrada
+      }
+      if (Validador::validarSiNo(respuesta))
+      {
+         break;
+      }
+      std::cout << "Respuesta inválida: escriba s o n." << std::endl;
+   }
+   if (respuesta == "s" || respuesta == "S")
+   {
+      abrirVentana(dibujo);
+   }
+#else
+   (void)dibujo;   // fuera de Windows no hay ventana: el dibujo queda solo en la consola
+#endif
+}
+
+////////////////////////////////////////////////////////////////////////
+// Name:       Menu::motivoRechazo(const SistemaAsistencia* sistema, std::string cedula, std::string fecha, Hora* hora, bool entrada)
+// Purpose:    Agregado en la ampliación (decisión 50)
+// Parameters:
+// - sistema
+// - cedula
+// - fecha
+// - hora
+// - entrada
+// Return:     std::string
+////////////////////////////////////////////////////////////////////////
+
+// Revisa las causas de rechazo en orden y se queda con la primera que se cumpla.
+std::string Menu::motivoRechazo(const SistemaAsistencia* sistema, std::string cedula, std::string fecha,
+                                Hora* hora, bool entrada)
+{
+   // Causa 1 - Profesor: sin profesor ni franjas no hay nada más que revisar ni ventana que ofrecer
+   if (!sistema->existeProfesor(cedula))
+   {
+      return "el profesor no está registrado.";
+   }
+
+   // Causa 2 - Fin de semana: ningún día de sábado o domingo tiene ventanas
+   if (Validador::esFinDeSemana(fecha))
+   {
+      return "no se puede registrar asistencia en sábado ni domingo.";
+   }
+
+   if (!sistema->tieneFranjas(cedula))
+   {
+      return "el profesor no tiene franjas asignadas.";
+   }
+
+   // Causas 3 en adelante: dependen de la franja que tenga la ventana abierta a esta hora
+   std::string motivo;
+   std::string franja;   // hora de inicio de esa franja
+   if (entrada)
+   {
+      if (!sistema->ventanaEntradaAbierta(cedula, hora, franja))
+      {
+         motivo = "a las " + hora->toString() + " no tiene ninguna ventana de entrada abierta "
+                  "(se abre al empezar la clase y dura 10 minutos).";
+      }
+      else if (sistema->existeAsistencia(cedula, fecha, franja))
+      {
+         motivo = "ya registró la entrada de la franja de las " + franja + ".";
+      }
+   }
+   else if (sistema->ventanaSalidaAbierta(cedula, hora, franja))
+   {
+      // Hay una clase que acaba de terminar: debe tener entrada y no tener salida
+      if (!sistema->existeAsistencia(cedula, fecha, franja))
+      {
+         motivo = "no registró la entrada de la franja de las " + franja + ", así que no puede registrar su salida.";
+      }
+      else if (sistema->asistenciaCompleta(cedula, fecha, franja))
+      {
+         motivo = "ya registró la salida de la franja de las " + franja + ".";
+      }
+   }
+   else if (!sistema->tieneSalidaPendiente(cedula, fecha))
+   {
+      // Ninguna clase termina ahora y tampoco hay una entrada que espere su salida
+      motivo = "no tiene ninguna entrada registrada que esté esperando su salida.";
+   }
+   else
+   {
+      motivo = "a las " + hora->toString() + " no tiene ninguna ventana de salida abierta "
+               "(se abre al terminar la clase y dura 10 minutos).";
+   }
+
+   if (motivo.empty())
+   {
+      return "";   // ninguna causa se cumple: el registro se puede hacer
+   }
+
+   // Se agrega la próxima ventana: primero del mismo tipo de registro y, si no queda ninguna, del otro
+   // (quien pidió una salida sin tener entrada lo que necesita saber es cuándo puede registrar la entrada)
+   bool tipo = entrada;
+   std::string ventana = sistema->proximaVentana(cedula, fecha, hora, tipo);
+   if (ventana.empty())
+   {
+      tipo = !entrada;
+      ventana = sistema->proximaVentana(cedula, fecha, hora, tipo);
+   }
+   if (!ventana.empty())
+   {
+      motivo += std::string(" Próxima ventana de hoy: ") + (tipo ? "entrada" : "salida") + " de " + ventana + ".";
+   }
+   return motivo;
+}
+
 // Agregado en la ampliación (método privado).
 // Submenú «Búsquedas y consultas» (decisión 48): cada opción muestra una estructura de búsqueda del sistema.
 // Solo consulta al sistema; no crea ni libera objetos del dominio.
@@ -458,6 +691,7 @@ void Menu::menuEstructuras(void)
       std::cout << "3. Buscar profesor: secuencial, binaria y árbol" << std::endl;
       std::cout << "4. Hash abierto de asistencias" << std::endl;
       std::cout << "5. Hash cerrado de aulas ocupadas" << std::endl;
+      std::cout << "6. Grafo profesores-aulas: matriz y búsquedas" << std::endl;
       std::cout << "0. Volver" << std::endl;
       std::cout << "Opción: ";
 
@@ -480,12 +714,18 @@ void Menu::menuEstructuras(void)
       else if (opcion == 1)
       {
          // --- Árbol binario: el sistema lo dibuja y muestra preorden, inorden y postorden ---
-         sistema->mostrarArbol();
+         // Las ramas son Unicode en modo avanzado y ASCII en modo básico (decisión 52)
+         sistema->mostrarArbol(modoAvanzado);
+         // La ventana solo se ofrece si hay algo que dibujar
+         if (!sistema->getArbolProfesores()->estaVacio())
+         {
+            preguntarVentana(DIBUJO_ARBOL);
+         }
       }
       else if (opcion == 2)
       {
          // --- Trie: el sistema lo dibuja y muestra las cédulas ordenadas con radix ---
-         sistema->mostrarTrie();
+         sistema->mostrarTrie(modoAvanzado);
       }
       else if (opcion == 3)
       {
@@ -585,9 +825,70 @@ void Menu::menuEstructuras(void)
             std::cout << "El aula " << aula << " está libre a las " << horaTexto.str() << "." << std::endl;
          }
       }
+      else if (opcion == 6)
+      {
+         // --- Grafo: matriz, conexiones y búsquedas desde una cédula o un aula ---
+         sistema->mostrarGrafo(modoAvanzado);
+
+         // Sin profesores no hay grafo: no se ofrece la ventana ni se pide un vértice
+         if (sistema->gruposGrafo() == 0)
+         {
+            continue;
+         }
+         preguntarVentana(DIBUJO_GRAFO);
+
+         // Vértice de inicio: se repite hasta que exista en el grafo; Enter vacío vuelve al submenú.
+         // bfsGrafo devuelve "" cuando el vértice no existe, así que también sirve para comprobarlo
+         std::string origen;
+         std::string porNiveles;
+         while (true)
+         {
+            std::cout << "Cédula o aula de inicio (Enter para volver): ";
+            if (!std::getline(std::cin, origen))
+            {
+               return;   // se terminó la entrada
+            }
+            if (origen.empty())
+            {
+               break;
+            }
+            porNiveles = sistema->bfsGrafo(origen);
+            if (!porNiveles.empty())
+            {
+               break;
+            }
+            std::cout << "Esa cédula o aula no está en el grafo." << std::endl;
+         }
+         if (origen.empty())
+         {
+            continue;
+         }
+         std::cout << "Anchura (BFS): " << porNiveles << std::endl;
+         std::cout << "Profundidad (DFS): " << sistema->dfsGrafo(origen) << std::endl;
+
+         // Destino opcional: muestra cómo se conectan los dos vértices
+         std::string destino;
+         std::cout << "Cédula o aula de destino para ver el camino (Enter para omitir): ";
+         if (!std::getline(std::cin, destino))
+         {
+            return;
+         }
+         if (!destino.empty())
+         {
+            std::string camino = sistema->caminoGrafo(origen, destino);
+            if (camino.empty())
+            {
+               std::cout << "No hay camino: el destino no existe o está en otro grupo." << std::endl;
+            }
+            else
+            {
+               std::cout << "Camino: " << camino << std::endl;
+            }
+         }
+      }
       else
       {
-         std::cout << "Opción fuera de rango: elija un número del 0 al 5." << std::endl;
+         std::cout << "Opción fuera de rango: elija un número del 0 al 6." << std::endl;
       }
    }
 }

@@ -48,6 +48,10 @@ public:
    // Que el número exista en el menú lo comprueba el Menu, no esta clase.
    static bool validarOpcionMenu(std::string opcion);
 
+   // Agregado en la ampliación (decisión 51): devuelve true si la respuesta a una pregunta de sí o no
+   // es una sola letra "s" o "n", en minúscula o mayúscula.
+   static bool validarSiNo(std::string respuesta);
+
    // Devuelve true si la fecha "AAAA-MM-DD" es válida y cae en sábado o domingo.
    // Si la fecha no pasa validarFecha, devuelve false: quien llama debe validarla antes.
    // Se usa para impedir el registro de asistencia en fines de semana.

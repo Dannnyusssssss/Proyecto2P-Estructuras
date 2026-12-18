@@ -1199,3 +1199,256 @@ TEST_CASE("SistemaAsistencia_mostrarHashAulas_aulaEnMayusculas")
    CHECK(impreso.find("LAB3#09:00 -> 1710034065") != std::string::npos);
    delete sistema;
 }
+
+// ---------------------------------------------------------------------
+// Consultas para explicar un rechazo (decisión 50)
+// ---------------------------------------------------------------------
+
+// Verifica tieneFranjas sin profesor, con profesor sin franjas y con una franja asignada.
+TEST_CASE("SistemaAsistencia_tieneFranjas_casos")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   CHECK_FALSE(sistema->tieneFranjas("1710034065"));
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   CHECK_FALSE(sistema->tieneFranjas("1710034065"));
+   AyudaSistema::agregarFranja(sistema, "1710034065", "07:00", "09:00");
+   CHECK(sistema->tieneFranjas("1710034065"));
+   delete sistema;
+}
+
+// Verifica los límites de la ventana de entrada (07:00 y 07:10 sí, 06:59 y 07:11 no), el profesor
+// inexistente y la hora nula. Si no hay ventana, el texto de salida no cambia.
+TEST_CASE("SistemaAsistencia_ventanaEntradaAbierta_limites")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   Hora* antes = new Hora(6, 59);
+   Hora* primera = new Hora(7, 0);
+   Hora* ultima = new Hora(7, 10);
+   Hora* tarde = new Hora(7, 11);
+   std::string inicio = "sin cambio";
+   CHECK_FALSE(sistema->ventanaEntradaAbierta("1710034065", antes, inicio));
+   CHECK_FALSE(sistema->ventanaEntradaAbierta("1710034065", tarde, inicio));
+   CHECK_FALSE(sistema->ventanaEntradaAbierta("0926687856", primera, inicio));
+   CHECK_FALSE(sistema->ventanaEntradaAbierta("1710034065", nullptr, inicio));
+   CHECK(inicio == "sin cambio");
+   CHECK(sistema->ventanaEntradaAbierta("1710034065", primera, inicio));
+   CHECK(inicio == "07:00");
+   CHECK(sistema->ventanaEntradaAbierta("1710034065", ultima, inicio));
+   delete antes;
+   delete primera;
+   delete ultima;
+   delete tarde;
+   delete sistema;
+}
+
+// Verifica los límites de la ventana de salida (09:00 y 09:10 sí, 08:59 y 09:11 no). La franja se
+// identifica por su hora de inicio (07:00), aunque la ventana empiece a las 09:00.
+TEST_CASE("SistemaAsistencia_ventanaSalidaAbierta_limites")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   Hora* antes = new Hora(8, 59);
+   Hora* primera = new Hora(9, 0);
+   Hora* ultima = new Hora(9, 10);
+   Hora* tarde = new Hora(9, 11);
+   std::string inicio = "sin cambio";
+   CHECK_FALSE(sistema->ventanaSalidaAbierta("1710034065", antes, inicio));
+   CHECK_FALSE(sistema->ventanaSalidaAbierta("1710034065", tarde, inicio));
+   CHECK_FALSE(sistema->ventanaSalidaAbierta("0926687856", primera, inicio));
+   CHECK_FALSE(sistema->ventanaSalidaAbierta("1710034065", nullptr, inicio));
+   CHECK(inicio == "sin cambio");
+   CHECK(sistema->ventanaSalidaAbierta("1710034065", primera, inicio));
+   CHECK(inicio == "07:00");
+   CHECK(sistema->ventanaSalidaAbierta("1710034065", ultima, inicio));
+   delete antes;
+   delete primera;
+   delete ultima;
+   delete tarde;
+   delete sistema;
+}
+
+// Verifica asistenciaCompleta y tieneSalidaPendiente en los tres momentos: sin registro, con
+// entrada (falta la salida) y completa. En otra fecha no hay nada pendiente.
+TEST_CASE("SistemaAsistencia_asistenciaCompletaYPendiente_tresEstados")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   CHECK_FALSE(sistema->asistenciaCompleta("1710034065", "2026-11-03", "07:00"));
+   CHECK_FALSE(sistema->tieneSalidaPendiente("1710034065", "2026-11-03"));
+
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   CHECK_FALSE(sistema->asistenciaCompleta("1710034065", "2026-11-03", "07:00"));
+   CHECK(sistema->tieneSalidaPendiente("1710034065", "2026-11-03"));
+   CHECK_FALSE(sistema->tieneSalidaPendiente("1710034065", "2026-11-04"));
+
+   AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:05");
+   CHECK(sistema->asistenciaCompleta("1710034065", "2026-11-03", "07:00"));
+   CHECK_FALSE(sistema->tieneSalidaPendiente("1710034065", "2026-11-03"));
+   CHECK_FALSE(sistema->tieneSalidaPendiente("0926687856", "2026-11-03"));   // no registrado
+   delete sistema;
+}
+
+// Verifica proximaVentana de entrada: elige la más temprana aunque las franjas se asignaran en otro
+// orden, incluye una ventana abierta hasta su último minuto, salta las ya registradas y devuelve ""
+// cuando ya no queda ninguna ese día, en fin de semana o con una cédula no registrada.
+TEST_CASE("SistemaAsistencia_proximaVentana_entrada")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarFranja(sistema, "1710034065", "15:00", "17:00");
+   AyudaSistema::agregarFranja(sistema, "1710034065", "07:00", "09:00");
+   Hora* temprano = new Hora(6, 30);
+   Hora* limite = new Hora(7, 10);
+   Hora* pasada = new Hora(7, 11);
+   Hora* noche = new Hora(20, 0);
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", temprano, true) == "07:00 - 07:10");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", limite, true) == "07:00 - 07:10");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", pasada, true) == "15:00 - 15:10");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", noche, true) == "");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-07", temprano, true) == "");   // sábado
+   CHECK(sistema->proximaVentana("0926687856", "2026-11-03", temprano, true) == "");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", nullptr, true) == "");
+
+   // Con la entrada de las 07:00 ya hecha, la siguiente es la de las 15:00
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", limite, true) == "15:00 - 15:10");
+   delete temprano;
+   delete limite;
+   delete pasada;
+   delete noche;
+   delete sistema;
+}
+
+// Verifica proximaVentana de salida: solo cuenta una franja con entrada y sin salida.
+TEST_CASE("SistemaAsistencia_proximaVentana_salida")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   Hora* hora = new Hora(8, 0);
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", hora, false) == "");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", hora, false) == "09:00 - 09:10");
+   AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:05");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", hora, false) == "");
+   delete hora;
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// Grafo de profesores y aulas (decisiones 38 y 53)
+// ---------------------------------------------------------------------
+
+// Verifica el grafo armado desde las franjas: Juan y Ana comparten el aula Lab3 (escrita distinto), así
+// que forman un grupo; Rosa está sola en A-102 y forma otro. Las aulas se buscan sin mirar mayúsculas.
+TEST_CASE("SistemaAsistencia_grafo_desdeFranjas")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065", "Juan");
+   AyudaSistema::agregarProfesor(sistema, "0926687856", "Ana");
+   AyudaSistema::agregarProfesor(sistema, "0104553219", "Rosa");
+   AyudaSistema::agregarFranja(sistema, "1710034065", "07:00", "09:00", "Lab3");
+   AyudaSistema::agregarFranja(sistema, "0926687856", "09:00", "11:00", "lab3");
+   AyudaSistema::agregarFranja(sistema, "0104553219", "07:00", "09:00", "A-102");
+
+   CHECK(sistema->bfsGrafo("lab3") == "LAB3, 1710034065, 0926687856");
+   CHECK(sistema->dfsGrafo("1710034065") == "1710034065, LAB3, 0926687856");
+   CHECK(sistema->caminoGrafo("1710034065", "0926687856") == "1710034065 -> LAB3 -> 0926687856");
+   CHECK(sistema->caminoGrafo("1710034065", "a-102") == "");   // está en otro grupo
+   CHECK(sistema->bfsGrafo("B-999") == "");                    // no existe
+   CHECK(sistema->gruposGrafo() == 2);
+   delete sistema;
+}
+
+// Verifica el sistema vacío (0 grupos) y un profesor sin franjas, que queda como vértice aislado.
+TEST_CASE("SistemaAsistencia_grafo_vacioYAislado")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   CHECK(sistema->gruposGrafo() == 0);
+   CHECK(sistema->bfsGrafo("1710034065") == "");
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   CHECK(sistema->gruposGrafo() == 1);
+   CHECK(sistema->bfsGrafo("1710034065") == "1710034065");
+   delete sistema;
+}
+
+// Verifica que un aula cuyo nombre es una cédula válida no se mezcle con el profesor de esa cédula.
+TEST_CASE("SistemaAsistencia_grafo_aulaConNombreDeCedula")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarProfesor(sistema, "0926687856");
+   AyudaSistema::agregarFranja(sistema, "0926687856", "07:00", "09:00", "1710034065");
+   CHECK(sistema->bfsGrafo("1710034065") == "1710034065");   // el profesor sigue sin conexiones
+   CHECK(sistema->bfsGrafo("0926687856") == "0926687856, AULA-1710034065");
+   delete sistema;
+}
+
+// Verifica mostrarGrafo sin profesores y con una franja: título, matriz y grupos.
+TEST_CASE("SistemaAsistencia_mostrarGrafo_vacioYConFranja")
+{
+   SistemaAsistencia* vacio = new SistemaAsistencia();
+   SistemaAsistencia* conFranja = AyudaSistema::sistemaConFranja();
+   std::string impresoVacio;
+   std::string impresoFranja;
+   {
+      CapturaSalidaSistema captura;
+      vacio->mostrarGrafo();
+      impresoVacio = captura.texto();
+   }
+   {
+      CapturaSalidaSistema captura;
+      conFranja->mostrarGrafo();
+      impresoFranja = captura.texto();
+   }
+   CHECK(impresoVacio == "No hay profesores registrados.\n");
+   CHECK(impresoFranja.find("  0 1710034065   0   1\n  1 A-101        1   0\n") != std::string::npos);
+   CHECK(impresoFranja.find("1710034065\n└── A-101\n") != std::string::npos);
+   CHECK(impresoFranja.find("Grupos que no comparten aulas: 1\n") != std::string::npos);
+   delete vacio;
+   delete conFranja;
+}
+
+// ---------------------------------------------------------------------
+// Datos para la ventana (decisión 51) y ramas ASCII (decisión 52)
+// ---------------------------------------------------------------------
+
+// Verifica que getArbolProfesores entregue el árbol del sistema: vacío al empezar y con cada profesor aceptado.
+TEST_CASE("SistemaAsistencia_getArbolProfesores_reflejaProfesores")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   CHECK(sistema->getArbolProfesores()->estaVacio());
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarProfesor(sistema, "1710034065");   // duplicado: se rechaza
+   CHECK(sistema->getArbolProfesores()->getTamanio() == 1);
+   delete sistema;
+}
+
+// Verifica construirGrafo: un vértice por profesor y por aula, y la arista de la franja.
+TEST_CASE("SistemaAsistencia_construirGrafo_unaFranja")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   Grafo* grafo = new Grafo();
+   sistema->construirGrafo(grafo);
+   CHECK(grafo->getCantidad() == 2);
+   CHECK(grafo->existeArista("1710034065", "A-101"));
+   delete grafo;
+   delete sistema;
+}
+
+// Verifica que en modo básico el árbol, el trie y el grafo no usen ningún carácter de rama Unicode.
+// Todos esos caracteres empiezan por "\xE2" en UTF-8; las tildes empiezan por "\xC3" y no cuentan.
+TEST_CASE("SistemaAsistencia_mostrar_ramasAscii")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   AyudaSistema::agregarProfesor(sistema, "0926687856");
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarArbol(false);
+      sistema->mostrarTrie(false);
+      sistema->mostrarGrafo(false);
+      impreso = captura.texto();
+   }
+   CHECK(impreso.find("`-- (izq) 0926687856") != std::string::npos);
+   CHECK(impreso.find(" -> 1710034065") != std::string::npos);
+   CHECK(impreso.find("`-- A-101") != std::string::npos);
+   CHECK(impreso.find("\xE2") == std::string::npos);
+   delete sistema;
+}

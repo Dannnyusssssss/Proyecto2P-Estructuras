@@ -391,3 +391,27 @@ TEST_CASE("Validador_validarLineaRegistro_vaciaYComentario")
    CHECK(Validador::validarLineaRegistro("   ") == false);
    CHECK(Validador::validarLineaRegistro("# Registros del sistema de asistencia docente") == false);
 }
+
+// ---------------------------------------------------------------------
+// validarSiNo (decisión 51)
+// ---------------------------------------------------------------------
+
+// Verifica que se acepte una sola letra s o n, en minúscula o mayúscula.
+TEST_CASE("Validador_validarSiNo_validas")
+{
+   CHECK(Validador::validarSiNo("s") == true);
+   CHECK(Validador::validarSiNo("S") == true);
+   CHECK(Validador::validarSiNo("n") == true);
+   CHECK(Validador::validarSiNo("N") == true);
+}
+
+// Verifica que se rechacen la respuesta vacía, las palabras completas, otras letras y los espacios.
+TEST_CASE("Validador_validarSiNo_invalidas")
+{
+   CHECK(Validador::validarSiNo("") == false);
+   CHECK(Validador::validarSiNo("si") == false);
+   CHECK(Validador::validarSiNo("no") == false);
+   CHECK(Validador::validarSiNo("x") == false);
+   CHECK(Validador::validarSiNo(" s") == false);
+   CHECK(Validador::validarSiNo("1") == false);
+}

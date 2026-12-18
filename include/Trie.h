@@ -53,7 +53,8 @@ public:
    // Dibuja el trie en la consola con ramas (├── y └──). Los dígitos de un camino sin
    // bifurcaciones se juntan en la misma línea y donde termina una clave se muestra la clave
    // completa. Si está vacío imprime "(trie vacío)".
-   void imprimir(void) const;
+   // Con ramasUnicode == false usa solo caracteres ASCII (|--, `-- y ->), decisión 52.
+   void imprimir(bool ramasUnicode = true) const;
 
    // Devuelve cuántas claves tiene el trie.
    int getCantidad(void) const;
@@ -71,7 +72,7 @@ private:
    void ordenarRecursivo(NodoTrie<T>* nodo, T** salida, int& n) const;
 
    // Imprime los hijos de nodo, cada uno en su línea, con el prefijo de ramas que le toca.
-   void imprimirHijos(NodoTrie<T>* nodo, std::string prefijo) const;
+   void imprimirHijos(NodoTrie<T>* nodo, std::string prefijo, bool ramasUnicode) const;
 
    // Devuelve cuántos hijos tiene nodo (0 a 10).
    int contarHijos(NodoTrie<T>* nodo) const;
@@ -195,7 +196,7 @@ void Trie<T>::ordenar(T** salida, int& n) const
 
 // Imprime una línea para la raíz y debajo sus ramas.
 template<typename T>
-void Trie<T>::imprimir(void) const
+void Trie<T>::imprimir(bool ramasUnicode) const
 {
    if (cantidad == 0)
    {
@@ -203,7 +204,7 @@ void Trie<T>::imprimir(void) const
       return;
    }
    std::cout << "(raíz)" << std::endl;
-   imprimirHijos(raiz, "");
+   imprimirHijos(raiz, "", ramasUnicode);
 }
 
 // Devuelve la cantidad de claves.
@@ -253,8 +254,13 @@ void Trie<T>::ordenarRecursivo(NodoTrie<T>* nodo, T** salida, int& n) const
 // Para cada hijo junta en una etiqueta los dígitos de su camino mientras no haya bifurcación
 // (un solo hijo) y no termine una clave; así una cédula sin vecinos ocupa una sola línea.
 template<typename T>
-void Trie<T>::imprimirHijos(NodoTrie<T>* nodo, std::string prefijo) const
+void Trie<T>::imprimirHijos(NodoTrie<T>* nodo, std::string prefijo, bool ramasUnicode) const
 {
+   // Los mismos dibujos en sus dos versiones; todos miden 4 columnas
+   std::string ramaMedia = ramasUnicode ? "├── " : "|-- ";
+   std::string ramaFinal = ramasUnicode ? "└── " : "`-- ";
+   std::string vertical = ramasUnicode ? "│   " : "|   ";
+
    int restantes = contarHijos(nodo);   // hijos que faltan por dibujar (para saber cuál es el último)
    for (int i = 0; i < NodoTrie<T>::getAlfabeto(); i++)
    {
@@ -277,15 +283,15 @@ void Trie<T>::imprimirHijos(NodoTrie<T>* nodo, std::string prefijo) const
       }
 
       // Se dibuja la rama; si ahí termina una clave, se muestra la clave completa
-      std::cout << prefijo << (esUltimo ? "└── " : "├── ") << etiqueta;
+      std::cout << prefijo << (esUltimo ? ramaFinal : ramaMedia) << etiqueta;
       if (actual->getEsFin())
       {
-         std::cout << " → " << actual->getDato()->getClave();
+         std::cout << (ramasUnicode ? " → " : " -> ") << actual->getDato()->getClave();
       }
       std::cout << std::endl;
 
       // Los hijos del final de la cadena van debajo, con la línea vertical si quedan hermanos
-      imprimirHijos(actual, prefijo + (esUltimo ? "    " : "│   "));
+      imprimirHijos(actual, prefijo + (esUltimo ? "    " : vertical), ramasUnicode);
    }
 }
 

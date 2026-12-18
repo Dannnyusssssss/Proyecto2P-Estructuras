@@ -390,3 +390,81 @@ TEST_CASE("ArbolBinario_destructor_noLiberaDatos")
    delete datos;
    CHECK(ElementoPrueba::getVivos() == vivosInicio);   // la prueba sí los liberó
 }
+
+// ---------------------------------------------------------------------
+// Datos para dibujar (decisión 51) y ramas ASCII (decisión 52)
+// ---------------------------------------------------------------------
+
+// Verifica la altura: 0 sin nodos, 1 con la raíz y 4 con las 7 cédulas (la rama más larga es
+// 1710 - 0926 - 0502 - 0104).
+TEST_CASE("ArbolBinario_getAltura_casos")
+{
+   DatosArbol* datos = new DatosArbol();
+   ArbolBinario<ElementoPrueba>* arbol = new ArbolBinario<ElementoPrueba>();
+   CHECK(arbol->getAltura() == 0);
+   arbol->insertar(datos->obtener(0));
+   CHECK(arbol->getAltura() == 1);
+   datos->llenar(arbol);   // la raíz repetida se ignora
+   CHECK(arbol->getAltura() == 4);
+   delete arbol;
+   delete datos;
+}
+
+// Verifica los datos para dibujar las 7 cédulas: salen en inorden, con su nivel y la posición de su padre.
+TEST_CASE("ArbolBinario_obtenerNodos_sieteCedulas")
+{
+   DatosArbol* datos = new DatosArbol();
+   ArbolBinario<ElementoPrueba>* arbol = new ArbolBinario<ElementoPrueba>();
+   datos->llenar(arbol);
+   std::string* claves = new std::string[7];
+   int* niveles = new int[7];
+   int* padres = new int[7];
+   arbol->obtenerNodos(claves, niveles, padres);
+
+   std::string clavesEsperadas[7] = {"0104553219", "0502341175", "0926687856", "1309876546",
+                                     "1710034065", "1804129532", "2401178906"};
+   int nivelesEsperados[7] = {3, 2, 1, 2, 0, 2, 1};
+   int padresEsperados[7] = {1, 2, 4, 2, -1, 6, 4};   // -1: la raíz, en la posición 4
+   for (int i = 0; i < 7; i++)
+   {
+      CHECK(*(claves + i) == *(clavesEsperadas + i));
+      CHECK(*(niveles + i) == *(nivelesEsperados + i));
+      CHECK(*(padres + i) == *(padresEsperados + i));
+   }
+   delete[] claves;
+   delete[] niveles;
+   delete[] padres;
+   delete arbol;
+   delete datos;
+}
+
+// Verifica que con el árbol vacío no se escriba nada: los arreglos pueden ser nullptr.
+TEST_CASE("ArbolBinario_obtenerNodos_vacio")
+{
+   ArbolBinario<ElementoPrueba>* arbol = new ArbolBinario<ElementoPrueba>();
+   CHECK_NOTHROW(arbol->obtenerNodos(nullptr, nullptr, nullptr));
+   delete arbol;
+}
+
+// Verifica que con ramas ASCII la forma del dibujo sea la misma que con ramas Unicode.
+TEST_CASE("ArbolBinario_imprimir_ramasAscii")
+{
+   DatosArbol* datos = new DatosArbol();
+   ArbolBinario<ElementoPrueba>* arbol = new ArbolBinario<ElementoPrueba>();
+   datos->llenar(arbol);
+   std::string impreso;
+   {
+      CapturaSalidaArbol captura;
+      arbol->imprimir(false);
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "1710034065\n"
+                    "|-- (izq) 0926687856\n"
+                    "|   |-- (izq) 0502341175\n"
+                    "|   |   `-- (izq) 0104553219\n"
+                    "|   `-- (der) 1309876546\n"
+                    "`-- (der) 2401178906\n"
+                    "    `-- (izq) 1804129532\n");
+   delete arbol;
+   delete datos;
+}

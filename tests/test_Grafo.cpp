@@ -1,0 +1,256 @@
+// Archivo: test_Grafo.cpp
+// Pruebas de unidad de la clase Grafo: vértices, aristas, recorridos, caminos, grupos,
+// crecimiento de la matriz e impresión.
+
+#include "doctest.h"
+#include "Grafo.h"
+#include <iostream>
+#include <sstream>
+#include <string>
+
+// Clase auxiliar de prueba que redirige std::cout a un buffer mientras existe.
+class CapturaSalidaGrafo
+{
+public:
+   // Guarda el buffer original de std::cout y lo reemplaza por el interno.
+   CapturaSalidaGrafo() : original(std::cout.rdbuf(buffer.rdbuf())) {}
+
+   // Devuelve std::cout a su buffer original.
+   ~CapturaSalidaGrafo()
+   {
+      std::cout.rdbuf(original);
+   }
+
+   // Devuelve lo que se imprimió mientras la captura estuvo activa.
+   std::string texto(void) const
+   {
+      return buffer.str();
+   }
+
+private:
+   std::ostringstream buffer;   // destino temporal de la salida
+   std::streambuf* original;    // buffer original de std::cout (no es dueño)
+};
+
+// Clase auxiliar de prueba: arma el grafo de ejemplo del paso 25.
+class DatosGrafo
+{
+public:
+   // Juan (1710) en A-101 y LAB3, Ana (0926) en LAB3 y B-201, Luis (0502) en B-201 y Rosa (0104) en
+   // A-102. Los vértices se agregan en el orden en que los encontraría el sistema.
+   static Grafo* crear(void)
+   {
+      Grafo* grafo = new Grafo();
+      std::string nombres[8] = {"1710034065", "A-101", "LAB3", "0926687856",
+                                "B-201", "0502341175", "0104553219", "A-102"};
+      for (int i = 0; i < 8; i++)
+      {
+         grafo->agregarVertice(*(nombres + i));
+      }
+      grafo->agregarArista("1710034065", "A-101");
+      grafo->agregarArista("1710034065", "LAB3");
+      grafo->agregarArista("0926687856", "LAB3");
+      grafo->agregarArista("0926687856", "B-201");
+      grafo->agregarArista("0502341175", "B-201");
+      grafo->agregarArista("0104553219", "A-102");
+      return grafo;
+   }
+};
+
+// Verifica que un grafo nuevo no tenga vértices ni grupos y que las consultas no fallen.
+TEST_CASE("Grafo_constructor_vacio")
+{
+   Grafo* grafo = new Grafo();
+   CHECK(grafo->getCantidad() == 0);
+   CHECK(grafo->contarGrupos() == 0);
+   CHECK(grafo->bfs("A-101") == "");
+   CHECK(grafo->dfs("A-101") == "");
+   CHECK(grafo->camino("A-101", "B-201") == "");
+   CHECK_NOTHROW(delete grafo);
+}
+
+// Verifica que cada vértice nuevo reciba el índice siguiente, que repetir un nombre devuelva el índice
+// que ya tenía y que el nombre vacío se rechace con -1.
+TEST_CASE("Grafo_agregarVertice_sinDuplicados")
+{
+   Grafo* grafo = new Grafo();
+   CHECK(grafo->agregarVertice("1710034065") == 0);
+   CHECK(grafo->agregarVertice("A-101") == 1);
+   CHECK(grafo->agregarVertice("1710034065") == 0);
+   CHECK(grafo->agregarVertice("") == -1);
+   CHECK(grafo->getCantidad() == 2);
+   delete grafo;
+}
+
+// Verifica indiceDe y getNombre con datos existentes, inexistentes y fuera de rango.
+TEST_CASE("Grafo_indiceDeYGetNombre_casos")
+{
+   Grafo* grafo = DatosGrafo::crear();
+   CHECK(grafo->indiceDe("LAB3") == 2);
+   CHECK(grafo->indiceDe("B-999") == -1);
+   CHECK(grafo->getNombre(0) == "1710034065");
+   CHECK(grafo->getNombre(7) == "A-102");
+   CHECK(grafo->getNombre(-1) == "");
+   CHECK(grafo->getNombre(8) == "");
+   delete grafo;
+}
+
+// Verifica que la arista valga en los dos sentidos (grafo no dirigido) y se vea por nombre y por índice.
+TEST_CASE("Grafo_agregarArista_simetrica")
+{
+   Grafo* grafo = new Grafo();
+   grafo->agregarVertice("1710034065");
+   grafo->agregarVertice("A-101");
+   CHECK_FALSE(grafo->existeArista("1710034065", "A-101"));
+   CHECK(grafo->agregarArista("1710034065", "A-101"));
+   CHECK(grafo->existeArista("1710034065", "A-101"));
+   CHECK(grafo->existeArista("A-101", "1710034065"));
+   CHECK(grafo->existeArista(0, 1));
+   CHECK(grafo->existeArista(1, 0));
+   CHECK(grafo->agregarArista("1710034065", "A-101"));   // repetirla no cambia nada
+   delete grafo;
+}
+
+// Verifica los rechazos: vértice inexistente y arista de un vértice consigo mismo; y que consultar
+// índices fuera de rango devuelva false.
+TEST_CASE("Grafo_agregarArista_rechazos")
+{
+   Grafo* grafo = new Grafo();
+   grafo->agregarVertice("A-101");
+   CHECK_FALSE(grafo->agregarArista("A-101", "B-201"));
+   CHECK_FALSE(grafo->agregarArista("B-201", "A-101"));
+   CHECK_FALSE(grafo->agregarArista("A-101", "A-101"));
+   CHECK_FALSE(grafo->existeArista(0, 0));
+   CHECK_FALSE(grafo->existeArista(0, 1));
+   CHECK_FALSE(grafo->existeArista(-1, 0));
+   delete grafo;
+}
+
+// Verifica la anchura desde LAB3: primero sus dos profesores, después las otras aulas de ellos y al
+// final Luis. Rosa y A-102 no aparecen porque están en otro grupo.
+TEST_CASE("Grafo_bfs_porNiveles")
+{
+   Grafo* grafo = DatosGrafo::crear();
+   CHECK(grafo->bfs("LAB3") == "LAB3, 1710034065, 0926687856, A-101, B-201, 0502341175");
+   CHECK(grafo->bfs("B-999") == "");
+   delete grafo;
+}
+
+// Verifica la profundidad desde LAB3: agota el lado de Juan (A-101) antes de pasar al de Ana.
+TEST_CASE("Grafo_dfs_profundidad")
+{
+   Grafo* grafo = DatosGrafo::crear();
+   CHECK(grafo->dfs("LAB3") == "LAB3, 1710034065, A-101, 0926687856, B-201, 0502341175");
+   CHECK(grafo->dfs("B-999") == "");
+   delete grafo;
+}
+
+// Verifica el camino de Juan a Luis (pasa por LAB3, Ana y B-201), el de un vértice a sí mismo, la
+// falta de camino hacia otro grupo y los vértices inexistentes.
+TEST_CASE("Grafo_camino_casos")
+{
+   Grafo* grafo = DatosGrafo::crear();
+   CHECK(grafo->camino("1710034065", "0502341175")
+         == "1710034065 -> LAB3 -> 0926687856 -> B-201 -> 0502341175");
+   CHECK(grafo->camino("LAB3", "LAB3") == "LAB3");
+   CHECK(grafo->camino("1710034065", "A-102") == "");
+   CHECK(grafo->camino("1710034065", "B-999") == "");
+   CHECK(grafo->camino("B-999", "1710034065") == "");
+   delete grafo;
+}
+
+// Verifica los grupos: Juan, Ana y Luis están conectados por aulas y Rosa está aparte. Un vértice sin
+// aristas cuenta como un grupo más.
+TEST_CASE("Grafo_contarGrupos_conAislado")
+{
+   Grafo* grafo = DatosGrafo::crear();
+   CHECK(grafo->contarGrupos() == 2);
+   grafo->agregarVertice("C-301");
+   CHECK(grafo->contarGrupos() == 3);
+   delete grafo;
+}
+
+// Verifica que pasar de 8 vértices (la capacidad inicial) conserve los nombres y las aristas, y que las
+// casillas nuevas empiecen sin conexión. Con 20 vértices la capacidad crece dos veces.
+TEST_CASE("Grafo_crecer_conservaTodo")
+{
+   Grafo* grafo = DatosGrafo::crear();
+   for (int i = 0; i < 12; i++)
+   {
+      CHECK(grafo->agregarVertice("C-" + std::to_string(i)) == 8 + i);
+   }
+   CHECK(grafo->getCantidad() == 20);
+   CHECK(grafo->bfs("LAB3") == "LAB3, 1710034065, 0926687856, A-101, B-201, 0502341175");
+   CHECK(grafo->getNombre(7) == "A-102");
+   CHECK_FALSE(grafo->existeArista("C-11", "LAB3"));
+   CHECK(grafo->agregarArista("C-11", "LAB3"));
+   CHECK(grafo->existeArista("LAB3", "C-11"));
+   delete grafo;
+}
+
+// Verifica la matriz impresa: encabezado con los números de columna, nombres alineados y casillas
+// simétricas. El grafo vacío lo avisa.
+TEST_CASE("Grafo_mostrarMatriz_formato")
+{
+   Grafo* grafo = new Grafo();
+   std::string vacio;
+   std::string impreso;
+   {
+      CapturaSalidaGrafo captura;
+      grafo->mostrarMatriz();
+      vacio = captura.texto();
+   }
+   grafo->agregarVertice("1710034065");
+   grafo->agregarVertice("LAB3");
+   grafo->agregarArista("1710034065", "LAB3");
+   {
+      CapturaSalidaGrafo captura;
+      grafo->mostrarMatriz();
+      impreso = captura.texto();
+   }
+   CHECK(vacio == "(grafo vacío)\n");
+   CHECK(impreso == "                 0   1\n"
+                    "  0 1710034065   0   1\n"
+                    "  1 LAB3         1   0\n");
+   delete grafo;
+}
+
+// Verifica la lista de conexiones con ramas Unicode y con ramas ASCII, incluido un vértice aislado.
+TEST_CASE("Grafo_imprimir_ramasUnicodeYAscii")
+{
+   Grafo* grafo = new Grafo();
+   std::string vacio;
+   std::string unicode;
+   std::string ascii;
+   {
+      CapturaSalidaGrafo captura;
+      grafo->imprimir();
+      vacio = captura.texto();
+   }
+   grafo->agregarVertice("1710034065");
+   grafo->agregarVertice("A-101");
+   grafo->agregarVertice("LAB3");
+   grafo->agregarVertice("0926687856");
+   grafo->agregarArista("1710034065", "A-101");
+   grafo->agregarArista("1710034065", "LAB3");
+   {
+      CapturaSalidaGrafo captura;
+      grafo->imprimir();
+      unicode = captura.texto();
+   }
+   {
+      CapturaSalidaGrafo captura;
+      grafo->imprimir(false);
+      ascii = captura.texto();
+   }
+   CHECK(vacio == "(grafo vacío)\n");
+   CHECK(unicode == "1710034065\n├── A-101\n└── LAB3\n"
+                    "A-101\n└── 1710034065\n"
+                    "LAB3\n└── 1710034065\n"
+                    "0926687856\n    (sin conexiones)\n");
+   CHECK(ascii == "1710034065\n|-- A-101\n`-- LAB3\n"
+                  "A-101\n`-- 1710034065\n"
+                  "LAB3\n`-- 1710034065\n"
+                  "0926687856\n    (sin conexiones)\n");
+   delete grafo;
+}

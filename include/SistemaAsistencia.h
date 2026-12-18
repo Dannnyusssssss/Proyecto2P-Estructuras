@@ -24,6 +24,7 @@ class Asistencia;
 #include "Trie.h"
 #include "TablaHashAbierta.h"
 #include "TablaHashCerrada.h"
+#include "Grafo.h"
 #include <string>
 
 // Clase SistemaAsistencia
@@ -95,11 +96,17 @@ public:
 
    // Agregado en la ampliación (decisión 34): dibuja el árbol de profesores en la consola y
    // muestra sus recorridos preorden, inorden y postorden. Si no hay profesores lo avisa.
-   void mostrarArbol(void) const;
+   // ramasUnicode elige entre ├── y los caracteres ASCII (decisión 52).
+   void mostrarArbol(bool ramasUnicode = true) const;
+
+   // Agregado en la ampliación (decisión 51): devuelve el árbol de profesores solo para consultarlo
+   // (el menú lo dibuja en la ventana). El sistema sigue siendo su dueño: no liberarlo.
+   const ArbolBinario<Profesor>* getArbolProfesores(void) const;
 
    // Agregado en la ampliación (decisión 35): dibuja el trie de cédulas y muestra la línea
    // «Cédulas ordenadas (radix): ...» obtenida al recorrer el trie. Si no hay profesores lo avisa.
-   void mostrarTrie(void) const;
+   // ramasUnicode elige entre ├── y los caracteres ASCII (decisión 52).
+   void mostrarTrie(bool ramasUnicode = true) const;
 
    // Agregado en la ampliación (decisión 36): búsqueda secuencial de la cédula en la lista de
    // profesores, en orden de registro. Devuelve true si la encontró y deja en comparaciones
@@ -129,6 +136,55 @@ public:
    // Agregado en la ampliación (decisión 37): muestra el hash cerrado de aulas ocupadas, o un
    // mensaje si no hay franjas asignadas.
    void mostrarHashAulas(void) const;
+
+   // --- Grafo de profesores y aulas (decisiones 38 y 53) ---
+   // El grafo no se guarda: cada consulta lo arma con las franjas de ese momento y lo libera.
+   // Las aulas se buscan sin distinguir mayúsculas.
+
+   // Muestra la matriz de adyacencia, el grafo con ramas y cuántos grupos separados hay, o un mensaje
+   // si no hay profesores. ramasUnicode elige entre ├── y los caracteres ASCII.
+   void mostrarGrafo(bool ramasUnicode = true) const;
+
+   // Llena el grafo recibido (vacío) con un vértice por profesor y por aula, y una arista por cada franja
+   // asignada. Quien llama es dueño del grafo. El menú lo usa para dibujarlo en la ventana (decisión 51).
+   void construirGrafo(Grafo* grafo) const;
+
+   // Recorrido en anchura desde una cédula o un aula: nombres separados por ", ", o "" si no existe.
+   std::string bfsGrafo(std::string origen) const;
+
+   // Recorrido en profundidad desde una cédula o un aula, con el mismo formato.
+   std::string dfsGrafo(std::string origen) const;
+
+   // Camino más corto entre dos cédulas o aulas ("a -> b -> c"), o "" si no hay.
+   std::string caminoGrafo(std::string origen, std::string destino) const;
+
+   // Devuelve cuántos grupos de profesores y aulas no comparten nada entre sí.
+   int gruposGrafo(void) const;
+
+   // --- Consultas para explicar un rechazo (decisión 50) ---
+   // El menú las usa en orden para saber cuál regla falló. Ninguna modifica nada ni lee el reloj:
+   // la fecha y la hora llegan como parámetros. Con una cédula no registrada devuelven false o "".
+
+   // Devuelve true si el profesor tiene al menos una franja asignada.
+   bool tieneFranjas(std::string cedula) const;
+
+   // Devuelve true si a esa hora está abierta la ventana de entrada de una franja del profesor y deja
+   // en horaInicio el inicio de esa franja (HH:MM). Si no, devuelve false y no cambia horaInicio.
+   bool ventanaEntradaAbierta(std::string cedula, Hora* hora, std::string& horaInicio) const;
+
+   // Igual que la anterior, pero con la ventana de salida (los 10 minutos después del final).
+   bool ventanaSalidaAbierta(std::string cedula, Hora* hora, std::string& horaInicio) const;
+
+   // Devuelve true si la asistencia de esa cédula, fecha y franja ya tiene entrada y salida.
+   bool asistenciaCompleta(std::string cedula, std::string fecha, std::string horaInicio) const;
+
+   // Devuelve true si en esa fecha hay alguna franja con entrada registrada y sin salida.
+   bool tieneSalidaPendiente(std::string cedula, std::string fecha) const;
+
+   // Devuelve la próxima ventana de ese día que el profesor todavía puede usar ("09:00 - 09:10"), o ""
+   // si no queda ninguna. Con entrada == true busca ventanas de entrada sin registrar; con false, ventanas
+   // de salida de franjas con entrada y sin salida. Incluye una ventana que ya esté abierta a esa hora.
+   std::string proximaVentana(std::string cedula, std::string fecha, Hora* hora, bool entrada) const;
 
 protected:
 private:

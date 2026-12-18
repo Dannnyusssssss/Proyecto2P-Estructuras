@@ -407,7 +407,7 @@ bool SistemaAsistencia::buscarEnArbol(std::string cedula, int& comparaciones) co
 
 // Agregado en la ampliación (decisión 34).
 // Dibuja el árbol con ramas y muestra los tres recorridos, cada uno en su línea.
-void SistemaAsistencia::mostrarArbol(void) const
+void SistemaAsistencia::mostrarArbol(bool ramasUnicode) const
 {
    if (arbolProfesores->estaVacio())
    {
@@ -415,15 +415,22 @@ void SistemaAsistencia::mostrarArbol(void) const
       return;
    }
    std::cout << "Árbol binario de búsqueda de profesores (por cédula):" << std::endl;
-   arbolProfesores->imprimir();
+   arbolProfesores->imprimir(ramasUnicode);
    std::cout << "Preorden:  " << arbolProfesores->preorden() << std::endl;
    std::cout << "Inorden:   " << arbolProfesores->inorden() << std::endl;
    std::cout << "Postorden: " << arbolProfesores->postorden() << std::endl;
 }
 
+// Agregado en la ampliación (decisión 51).
+// Devuelve el puntero como const: quien lo recibe puede recorrer el árbol, pero no modificarlo.
+const ArbolBinario<Profesor>* SistemaAsistencia::getArbolProfesores(void) const
+{
+   return arbolProfesores;
+}
+
 // Agregado en la ampliación (decisión 35).
 // Dibuja el trie y luego lista las cédulas ordenadas con el radix del trie.
-void SistemaAsistencia::mostrarTrie(void) const
+void SistemaAsistencia::mostrarTrie(bool ramasUnicode) const
 {
    int total = trieCedulas->getCantidad();
    if (total == 0)
@@ -432,7 +439,7 @@ void SistemaAsistencia::mostrarTrie(void) const
       return;
    }
    std::cout << "Trie de cédulas (un nivel por dígito):" << std::endl;
-   trieCedulas->imprimir();
+   trieCedulas->imprimir(ramasUnicode);
 
    // Arreglo dinámico de punteros donde el trie deja los profesores ordenados.
    // El arreglo es del sistema; los profesores siguen siendo de la lista
@@ -569,6 +576,215 @@ void SistemaAsistencia::mostrarHashAulas(void) const
              << " | Casillas: " << hashAulas->getCapacidad()
              << " | Factor de carga: " << hashAulas->factorCarga() << std::endl;
    hashAulas->mostrar();
+}
+
+// Agregado en la ampliación (decisión 38).
+// Todo sale de los datos del sistema: no se inventa ningún vértice ni conexión.
+void SistemaAsistencia::construirGrafo(Grafo* grafo) const
+{
+   for (int i = 0; i < profesores->getTamanio(); i++)
+   {
+      Profesor* profesor = profesores->obtener(i);
+      std::string cedula = profesor->getCedula();
+      grafo->agregarVertice(cedula);   // aunque no tenga franjas: queda como vértice aislado
+
+      ListaDoble<FranjaHoraria>* franjas = profesor->getFranjas();
+      for (int j = 0; j < franjas->getTamanio(); j++)
+      {
+         // En mayúsculas, para que Lab3 y lab3 sean el mismo vértice (decisión 25)
+         std::string aula = enMayusculas(franjas->obtener(j)->getAula());
+
+         // validarAula permite un aula formada solo por dígitos. Si coincidiera con una cédula válida, el
+         // aula y ese profesor serían un mismo vértice; el prefijo los mantiene separados
+         if (Validador::validarCedula(aula))
+         {
+            aula = "AULA-" + aula;
+         }
+         grafo->agregarVertice(aula);          // si ya existe, no se repite
+         grafo->agregarArista(cedula, aula);   // la franja conecta al profesor con el aula
+      }
+   }
+}
+
+// Agregado en la ampliación (decisión 38).
+// Arma el grafo, lo muestra y lo libera.
+void SistemaAsistencia::mostrarGrafo(bool ramasUnicode) const
+{
+   if (profesores->estaVacia())
+   {
+      std::cout << "No hay profesores registrados." << std::endl;
+      return;
+   }
+   Grafo* grafo = new Grafo();
+   construirGrafo(grafo);
+   std::cout << "Matriz de adyacencia (1 = el profesor da clase en esa aula):" << std::endl;
+   grafo->mostrarMatriz();
+   std::cout << "Grafo de profesores y aulas (cada vértice con sus conexiones):" << std::endl;
+   grafo->imprimir(ramasUnicode);
+   std::cout << "Grupos que no comparten aulas: " << grafo->contarGrupos() << std::endl;
+   delete grafo;
+}
+
+// Agregado en la ampliación (decisión 38).
+// Pasar el origen a mayúsculas solo afecta a las aulas: una cédula no tiene letras.
+std::string SistemaAsistencia::bfsGrafo(std::string origen) const
+{
+   Grafo* grafo = new Grafo();
+   construirGrafo(grafo);
+   std::string texto = grafo->bfs(enMayusculas(origen));
+   delete grafo;
+   return texto;
+}
+
+// Agregado en la ampliación (decisión 38).
+std::string SistemaAsistencia::dfsGrafo(std::string origen) const
+{
+   Grafo* grafo = new Grafo();
+   construirGrafo(grafo);
+   std::string texto = grafo->dfs(enMayusculas(origen));
+   delete grafo;
+   return texto;
+}
+
+// Agregado en la ampliación (decisión 38).
+std::string SistemaAsistencia::caminoGrafo(std::string origen, std::string destino) const
+{
+   Grafo* grafo = new Grafo();
+   construirGrafo(grafo);
+   std::string texto = grafo->camino(enMayusculas(origen), enMayusculas(destino));
+   delete grafo;
+   return texto;
+}
+
+// Agregado en la ampliación (decisión 38).
+int SistemaAsistencia::gruposGrafo(void) const
+{
+   Grafo* grafo = new Grafo();
+   construirGrafo(grafo);
+   int grupos = grafo->contarGrupos();
+   delete grafo;
+   return grupos;
+}
+
+// Agregado en la ampliación (decisión 50).
+// Busca al profesor en el árbol y mira si su lista de franjas tiene elementos.
+bool SistemaAsistencia::tieneFranjas(std::string cedula) const
+{
+   Profesor* profesor = arbolProfesores->buscar(cedula);   // sigue siendo de la lista: no se libera
+   return profesor != nullptr && !profesor->getFranjas()->estaVacia();
+}
+
+// Agregado en la ampliación (decisión 50).
+// Usa la misma regla que registrarEntrada (Profesor::buscarFranjaParaEntrada), así el motivo que
+// muestra el menú no puede contradecir a la regla que aplica el sistema.
+bool SistemaAsistencia::ventanaEntradaAbierta(std::string cedula, Hora* hora, std::string& horaInicio) const
+{
+   Profesor* profesor = arbolProfesores->buscar(cedula);
+   if (profesor == nullptr)
+   {
+      return false;
+   }
+   FranjaHoraria* franja = profesor->buscarFranjaParaEntrada(hora);   // nullptr si ninguna está abierta
+   if (franja == nullptr)
+   {
+      return false;
+   }
+   horaInicio = franja->getHoraInicio()->toString();   // la franja se identifica por su hora de inicio
+   return true;
+}
+
+// Agregado en la ampliación (decisión 50).
+// Igual que ventanaEntradaAbierta, con la regla que usa registrarSalida.
+bool SistemaAsistencia::ventanaSalidaAbierta(std::string cedula, Hora* hora, std::string& horaInicio) const
+{
+   Profesor* profesor = arbolProfesores->buscar(cedula);
+   if (profesor == nullptr)
+   {
+      return false;
+   }
+   FranjaHoraria* franja = profesor->buscarFranjaParaSalida(hora);
+   if (franja == nullptr)
+   {
+      return false;
+   }
+   // Aunque sea la ventana de salida, la franja se sigue identificando por su hora de inicio
+   horaInicio = franja->getHoraInicio()->toString();
+   return true;
+}
+
+// Agregado en la ampliación (decisión 50).
+// Busca la asistencia por su clave en el hash abierto y consulta su estado.
+bool SistemaAsistencia::asistenciaCompleta(std::string cedula, std::string fecha, std::string horaInicio) const
+{
+   Asistencia* asistencia = hashAsistencias->buscar(cedula + "-" + fecha + "-" + horaInicio);
+   return asistencia != nullptr && asistencia->estaCompleta();   // estado 2: entrada y salida
+}
+
+// Agregado en la ampliación (decisión 50).
+// Revisa las franjas del profesor hasta encontrar una con entrada registrada y sin salida.
+bool SistemaAsistencia::tieneSalidaPendiente(std::string cedula, std::string fecha) const
+{
+   Profesor* profesor = arbolProfesores->buscar(cedula);
+   if (profesor == nullptr)
+   {
+      return false;
+   }
+
+   ListaDoble<FranjaHoraria>* franjas = profesor->getFranjas();
+   for (int i = 0; i < franjas->getTamanio(); i++)
+   {
+      std::string inicio = franjas->obtener(i)->getHoraInicio()->toString();
+      // Una asistencia solo existe si se registró la entrada; si no está completa, falta la salida
+      if (existeAsistencia(cedula, fecha, inicio) && !asistenciaCompleta(cedula, fecha, inicio))
+      {
+         return true;
+      }
+   }
+   return false;
+}
+
+// Agregado en la ampliación (decisión 50).
+// Recorre las franjas del profesor y se queda con la ventana más temprana que todavía sirva.
+std::string SistemaAsistencia::proximaVentana(std::string cedula, std::string fecha, Hora* hora, bool entrada) const
+{
+   Profesor* profesor = arbolProfesores->buscar(cedula);
+   // Sin profesor, sin hora o en fin de semana no hay ninguna ventana que ofrecer
+   if (profesor == nullptr || hora == nullptr || Validador::esFinDeSemana(fecha))
+   {
+      return "";
+   }
+
+   std::string texto;         // ventana elegida ("" mientras no haya ninguna)
+   int mejorInicio = 0;       // minutos en que empieza la ventana elegida
+   ListaDoble<FranjaHoraria>* franjas = profesor->getFranjas();
+   for (int i = 0; i < franjas->getTamanio(); i++)
+   {
+      FranjaHoraria* franja = franjas->obtener(i);
+      std::string inicioFranja = franja->getHoraInicio()->toString();
+
+      // ¿Esta franja todavía necesita el registro que se busca?
+      bool tieneEntrada = existeAsistencia(cedula, fecha, inicioFranja);
+      bool sirve = entrada ? !tieneEntrada
+                           : (tieneEntrada && !asistenciaCompleta(cedula, fecha, inicioFranja));
+      if (!sirve)
+      {
+         continue;
+      }
+
+      // La ventana de entrada empieza con la clase; la de salida, cuando la clase termina
+      Hora* desde = entrada ? franja->getHoraInicio() : franja->getHoraFinal();
+      Hora* hasta = desde->sumarMinutos(10);   // objeto nuevo: se libera al final de la vuelta
+
+      // Se descarta si ya se cerró; entre las demás gana la que empieza antes
+      // (las franjas están en orden de asignación, no de horario)
+      if (hora->esMenorIgual(hasta) && (texto.empty() || desde->getTotalMinutos() < mejorInicio))
+      {
+         texto = desde->toString() + " - " + hasta->toString();
+         mejorInicio = desde->getTotalMinutos();
+      }
+      delete hasta;
+   }
+   return texto;
 }
 
 // Método privado auxiliar (decisión 25).

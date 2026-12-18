@@ -55,7 +55,18 @@ public:
 
    // Dibuja el árbol en la consola con ramas (├── y └──): la raíz arriba y cada hijo debajo
    // de su padre, marcado (izq) o (der). Si está vacío imprime "(árbol vacío)".
-   void imprimir(void) const;
+   // Con ramasUnicode == false las ramas usan solo caracteres ASCII (|-- y `--), decisión 52.
+   void imprimir(bool ramasUnicode = true) const;
+
+   // Agregado en la ampliación (decisión 51): devuelve cuántos niveles tiene el árbol
+   // (0 si está vacío, 1 si solo tiene la raíz).
+   int getAltura(void) const;
+
+   // Agregado en la ampliación (decisión 51): entrega los datos para dibujar el árbol, en inorden.
+   // En la posición i deja la clave del nodo, su nivel (0 = raíz) y la posición de su padre en estos
+   // mismos arreglos (-1 = raíz). Los arreglos son de quien llama y deben tener espacio para
+   // getTamanio() elementos; si el árbol está vacío no escribe nada.
+   void obtenerNodos(std::string* claves, int* niveles, int* padres) const;
 
    // Recorrido preorden (raíz, izquierdo, derecho). Devuelve las claves separadas por un
    // espacio, o "" si el árbol está vacío.
@@ -105,7 +116,15 @@ private:
    void agregarClave(std::string& texto, std::string clave) const;
 
    // Imprime los hijos de nodo, cada uno en su línea, con el prefijo de ramas que le toca.
-   void imprimirHijos(NodoArbol<T>* nodo, std::string prefijo) const;
+   void imprimirHijos(NodoArbol<T>* nodo, std::string prefijo, bool ramasUnicode) const;
+
+   // Devuelve cuántos niveles tiene el subárbol (0 si nodo es nullptr).
+   int alturaRecursiva(NodoArbol<T>* nodo) const;
+
+   // Llena los arreglos de obtenerNodos con el subárbol. siguiente es la próxima posición libre.
+   // Devuelve la posición que ocupó nodo, o -1 si es nullptr.
+   int obtenerNodosRecursivo(NodoArbol<T>* nodo, int nivel, int& siguiente,
+                             std::string* claves, int* niveles, int* padres) const;
 
 
 };
@@ -204,7 +223,7 @@ bool ArbolBinario<T>::eliminar(std::string clave)
 
 // Imprime la raíz en la primera línea y debajo sus hijos con ramas.
 template<typename T>
-void ArbolBinario<T>::imprimir(void) const
+void ArbolBinario<T>::imprimir(bool ramasUnicode) const
 {
    if (raiz == nullptr)
    {
@@ -212,7 +231,22 @@ void ArbolBinario<T>::imprimir(void) const
       return;
    }
    std::cout << raiz->getDato()->getClave() << std::endl;
-   imprimirHijos(raiz, "");
+   imprimirHijos(raiz, "", ramasUnicode);
+}
+
+// Cuenta los niveles desde la raíz.
+template<typename T>
+int ArbolBinario<T>::getAltura(void) const
+{
+   return alturaRecursiva(raiz);
+}
+
+// Empieza en la raíz (nivel 0) y en la primera posición de los arreglos.
+template<typename T>
+void ArbolBinario<T>::obtenerNodos(std::string* claves, int* niveles, int* padres) const
+{
+   int siguiente = 0;
+   obtenerNodosRecursivo(raiz, 0, siguiente, claves, niveles, padres);
 }
 
 // Preorden: la raíz primero; sirve para copiar el árbol en el mismo orden de inserción.
@@ -421,8 +455,13 @@ void ArbolBinario<T>::agregarClave(std::string& texto, std::string clave) const
 // El prefijo acumula las líneas verticales de los niveles de arriba: "│   " si al padre todavía
 // le quedan hermanos por dibujar debajo, o "    " si ya no.
 template<typename T>
-void ArbolBinario<T>::imprimirHijos(NodoArbol<T>* nodo, std::string prefijo) const
+void ArbolBinario<T>::imprimirHijos(NodoArbol<T>* nodo, std::string prefijo, bool ramasUnicode) const
 {
+   // Los mismos dibujos en sus dos versiones; todos miden 4 columnas, así la forma no cambia
+   std::string ramaMedia = ramasUnicode ? "├── " : "|-- ";
+   std::string ramaFinal = ramasUnicode ? "└── " : "`-- ";
+   std::string vertical = ramasUnicode ? "│   " : "|   ";
+
    NodoArbol<T>* izquierdo = nodo->getIzquierdo();
    NodoArbol<T>* derecho = nodo->getDerecho();
 
@@ -430,17 +469,60 @@ void ArbolBinario<T>::imprimirHijos(NodoArbol<T>* nodo, std::string prefijo) con
    if (izquierdo != nullptr)
    {
       bool esUltimo = (derecho == nullptr);
-      std::cout << prefijo << (esUltimo ? "└── " : "├── ") << "(izq) "
+      std::cout << prefijo << (esUltimo ? ramaFinal : ramaMedia) << "(izq) "
                 << izquierdo->getDato()->getClave() << std::endl;
-      imprimirHijos(izquierdo, prefijo + (esUltimo ? "    " : "│   "));
+      imprimirHijos(izquierdo, prefijo + (esUltimo ? "    " : vertical), ramasUnicode);
    }
 
    // Hijo derecho: siempre es el último hijo que se dibuja
    if (derecho != nullptr)
    {
-      std::cout << prefijo << "└── " << "(der) " << derecho->getDato()->getClave() << std::endl;
-      imprimirHijos(derecho, prefijo + "    ");
+      std::cout << prefijo << ramaFinal << "(der) " << derecho->getDato()->getClave() << std::endl;
+      imprimirHijos(derecho, prefijo + "    ", ramasUnicode);
    }
+}
+
+// La altura es la del hijo más alto más el propio nodo.
+template<typename T>
+int ArbolBinario<T>::alturaRecursiva(NodoArbol<T>* nodo) const
+{
+   if (nodo == nullptr)
+   {
+      return 0;
+   }
+   int izquierda = alturaRecursiva(nodo->getIzquierdo());
+   int derecha = alturaRecursiva(nodo->getDerecho());
+   return 1 + (izquierda > derecha ? izquierda : derecha);
+}
+
+// Izquierdo, raíz, derecho. La posición de un nodo se conoce después de recorrer su lado izquierdo,
+// por eso cada hijo recibe su padre cuando ya se tienen las dos posiciones.
+template<typename T>
+int ArbolBinario<T>::obtenerNodosRecursivo(NodoArbol<T>* nodo, int nivel, int& siguiente,
+                                           std::string* claves, int* niveles, int* padres) const
+{
+   if (nodo == nullptr)
+   {
+      return -1;
+   }
+   int izquierdo = obtenerNodosRecursivo(nodo->getIzquierdo(), nivel + 1, siguiente, claves, niveles, padres);
+
+   int propia = siguiente;   // todos los menores ya están colocados: este es su lugar en el inorden
+   siguiente++;
+   *(claves + propia) = nodo->getDato()->getClave();
+   *(niveles + propia) = nivel;
+   *(padres + propia) = -1;  // si tiene padre, lo anota él al terminar
+
+   int derecho = obtenerNodosRecursivo(nodo->getDerecho(), nivel + 1, siguiente, claves, niveles, padres);
+   if (izquierdo != -1)
+   {
+      *(padres + izquierdo) = propia;
+   }
+   if (derecho != -1)
+   {
+      *(padres + derecho) = propia;
+   }
+   return propia;
 }
 
 #endif

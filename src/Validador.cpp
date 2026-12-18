@@ -230,6 +230,16 @@ bool Validador::validarOpcionMenu(std::string opcion)
    return std::regex_match(opcion, patron);
 }
 
+// Agregado en la ampliación (decisión 51).
+// Valida la respuesta a una pregunta de sí o no.
+bool Validador::validarSiNo(std::string respuesta)
+{
+   // Exactamente una letra de las cuatro de la lista.
+   // Acepta "s", "S", "n", "N". Rechaza "", "si", "no", "x", " s" y "1".
+   static const std::regex patron("^[sSnN]$");
+   return std::regex_match(respuesta, patron);
+}
+
 ////////////////////////////////////////////////////////////////////////
 // Name:       Validador::esFinDeSemana(std::string fecha)
 // Purpose:    Implementation of Validador::esFinDeSemana()
