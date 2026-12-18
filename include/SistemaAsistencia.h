@@ -20,6 +20,10 @@ class Asistencia;
 #include "Hora.h"
 #include "Asistencia.h"
 #include "ListaDoble.h"
+#include "ArbolBinario.h"
+#include "Trie.h"
+#include "TablaHashAbierta.h"
+#include "TablaHashCerrada.h"
 #include <string>
 
 // Clase SistemaAsistencia
@@ -84,16 +88,80 @@ public:
    // al profesor apenas escribe su cédula, antes de mostrarle el submenú.
    bool existeProfesor(std::string cedula) const;
 
+   // Agregado en la ampliación (decisión 34): busca la cédula en el árbol binario de profesores.
+   // Devuelve true si la encontró y deja en comparaciones cuántos nodos comparó (0 si no hay
+   // profesores). Solo consulta: no modifica nada.
+   bool buscarEnArbol(std::string cedula, int& comparaciones) const;
+
+   // Agregado en la ampliación (decisión 34): dibuja el árbol de profesores en la consola y
+   // muestra sus recorridos preorden, inorden y postorden. Si no hay profesores lo avisa.
+   void mostrarArbol(void) const;
+
+   // Agregado en la ampliación (decisión 35): dibuja el trie de cédulas y muestra la línea
+   // «Cédulas ordenadas (radix): ...» obtenida al recorrer el trie. Si no hay profesores lo avisa.
+   void mostrarTrie(void) const;
+
+   // Agregado en la ampliación (decisión 36): búsqueda secuencial de la cédula en la lista de
+   // profesores, en orden de registro. Devuelve true si la encontró y deja en comparaciones
+   // cuántos profesores comparó (0 si no hay ninguno). Solo consulta.
+   bool buscarSecuencial(std::string cedula, int& comparaciones) const;
+
+   // Agregado en la ampliación (decisión 36): búsqueda binaria iterativa de la cédula sobre el
+   // arreglo de profesores ordenado por el trie (radix). Devuelve true si la encontró y deja en
+   // comparaciones cuántos elementos comparó (0 si no hay ninguno). Solo consulta.
+   bool buscarBinaria(std::string cedula, int& comparaciones) const;
+
+   // Agregado en la ampliación (decisión 37): indica si ya existe la asistencia de esa cédula,
+   // fecha (AAAA-MM-DD) y franja (hora de inicio HH:MM), buscando su clave
+   // cedula-fecha-HH:MM en el hash abierto. Solo consulta.
+   bool existeAsistencia(std::string cedula, std::string fecha, std::string horaInicio) const;
+
+   // Agregado en la ampliación (decisión 37): muestra el hash abierto de asistencias con sus
+   // cubetas y cadenas, o un mensaje si no hay asistencias.
+   void mostrarHashAsistencias(void) const;
+
+   // Agregado en la ampliación (decisión 37): indica si el aula está ocupada en la franja que
+   // empieza a horaInicio (HH:MM), buscando "AULA#HH:MM" en el hash cerrado (sin distinguir
+   // mayúsculas). Si está ocupada devuelve true y deja en cedula la del profesor; si no, devuelve
+   // false y no cambia cedula. Solo consulta.
+   bool aulaOcupada(std::string aula, std::string horaInicio, std::string& cedula) const;
+
+   // Agregado en la ampliación (decisión 37): muestra el hash cerrado de aulas ocupadas, o un
+   // mensaje si no hay franjas asignadas.
+   void mostrarHashAulas(void) const;
+
 protected:
 private:
    ListaDoble<Profesor>* profesores;      // profesores registrados (el sistema es dueño de la lista)
    ListaDoble<Asistencia>* asistencias;   // asistencias registradas (el sistema es dueño de la lista)
+
+   // Índice de la ampliación (decisiones 32 y 34): árbol binario de búsqueda de los profesores
+   // por cédula. El sistema es dueño del árbol, pero el árbol NO es dueño de los profesores:
+   // solo guarda punteros a los que están en la lista profesores
+   ArbolBinario<Profesor>* arbolProfesores;
+
+   // Índice de la ampliación (decisiones 32 y 35): trie de dígitos con las cédulas de los
+   // profesores; recorrerlo en orden es el ordenamiento radix. Tampoco es dueño de los profesores
+   Trie<Profesor>* trieCedulas;
+
+   // Índice de la ampliación (decisiones 32 y 37): hash abierto (encadenamiento) de las
+   // asistencias por su clave. Tampoco es dueño de las asistencias: son de la lista asistencias
+   TablaHashAbierta<Asistencia>* hashAsistencias;
+
+   // Índice de la ampliación (decisión 37): hash cerrado (direccionamiento abierto) que guarda
+   // "AULA#HH:MM" -> cédula por cada franja asignada. Solo guarda copias de textos
+   TablaHashCerrada* hashAulas;
 
    // Método privado auxiliar (decisión 25): compara dos nombres de aula sin distinguir
    // mayúsculas de minúsculas. Recibe las dos aulas y devuelve true si son la misma
    // ("A-101" y "a-101" -> true). Solo convierte letras de la 'a' a la 'z', lo cual basta
    // porque Validador::validarAula solo acepta letras sin tildes, números y guion.
    bool mismaAula(std::string a, std::string b) const;
+
+   // Método privado auxiliar (decisión 37): devuelve una copia del aula con las letras de la
+   // 'a' a la 'z' pasadas a mayúscula ("lab3" -> "LAB3"), para que el hash cerrado trate igual
+   // a A-101 y a-101. Conversión manual, sin <cctype> (regla 8).
+   std::string enMayusculas(std::string aula) const;
 
 
 };

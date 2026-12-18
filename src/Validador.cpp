@@ -269,11 +269,70 @@ bool Validador::esFinDeSemana(std::string fecha)
    // Paso 5 - Fórmula de Sakamoto:
    //  - anio: cada año común corre el día de la semana en 1
    //  - anio / 4 - anio / 100 + anio / 400: un día extra por cada año bisiesto transcurrido
-   //  - tabla[mes - 1]: desplazamiento del mes (el arreglo empieza en 0)
+   //  - *(tabla + mes - 1): desplazamiento del mes. Se accede con aritmética de punteros:
+   //    "tabla" apunta a la primera casilla y se avanza mes - 1 casillas (el arreglo empieza en 0)
    //  - dia: el día dentro del mes
    // El resto de dividir entre 7 da el día de la semana: 0 = domingo, 1 = lunes, ... , 6 = sábado
-   int diaSemana = (anio + anio / 4 - anio / 100 + anio / 400 + tabla[mes - 1] + dia) % 7;
+   int diaSemana = (anio + anio / 4 - anio / 100 + anio / 400 + *(tabla + mes - 1) + dia) % 7;
 
    // Paso 6 - Fin de semana: domingo (0) o sábado (6)
    return diaSemana == 0 || diaSemana == 6;
+}
+
+////////////////////////////////////////////////////////////////////////
+// Name:       Validador::validarLineaRegistro(std::string linea)
+// Purpose:    Implementation of Validador::validarLineaRegistro()
+// Parameters:
+// - linea
+// Return:     bool
+////////////////////////////////////////////////////////////////////////
+
+// Valida una línea de registros.txt (decisión 42). Primero la regex revisa la forma de la línea
+// y separa cada valor en un grupo; después cada valor pasa por su propio validador, para que una
+// línea editada a mano con una cédula o una fecha falsa también se rechace.
+bool Validador::validarLineaRegistro(std::string linea)
+{
+   // Las cuatro formas empiezan igual: un número de 4 a 6 dígitos, " | ", el tipo y
+   // espacios de relleno (los tipos se alinean a 8 letras), y otra vez " | ".
+   // El máximo de 6 dígitos (999999) garantiza que el número quepa en un int: sin él, un número
+   // enorme escrito a mano (99999999999) haría fallar a std::stoi y cerraría el programa al iniciar.
+   // Después vienen los campos de cada tipo, siempre en el mismo orden y con "nombre=valor".
+
+   // PROFESOR: cédula de 10 dígitos, nombre y apellido (cualquier texto sin "|", se revisa después).
+   // Acepta "0001 | PROFESOR | cedula=1710034065 | nombre=Juan | apellido=Pérez".
+   static const std::regex profesor(
+      R"(^\d{4,6} \| PROFESOR *\| cedula=(\d{10}) \| nombre=([^|]+) \| apellido=([^|]+)$)");
+
+   // FRANJA: cédula, hora de inicio de uno de los 7 bloques (07:00 ... 19:00) y aula.
+   // Acepta "0002 | FRANJA   | cedula=1710034065 | inicio=07:00 | aula=A-101".
+   // Rechaza "inicio=08:00" (no es un bloque) o "inicio=07:30".
+   static const std::regex franja(
+      R"(^\d{4,6} \| FRANJA *\| cedula=(\d{10}) \| inicio=(07|09|11|13|15|17|19):00 \| aula=([^|\s]+)$)");
+
+   // ENTRADA y SALIDA: cédula, fecha y hora (las dos se revisan después con sus validadores).
+   // Acepta "0003 | ENTRADA  | cedula=1710034065 | fecha=2026-11-03 | hora=07:04".
+   static const std::regex asistencia(
+      R"(^\d{4,6} \| (?:ENTRADA|SALIDA) *\| cedula=(\d{10}) \| fecha=([^|\s]+) \| hora=([^|\s]+)$)");
+
+   std::smatch grupos;   // los valores que la regex separó: grupos[1], grupos[2], grupos[3]
+
+   // Línea de profesor: la cédula debe ser real y el nombre y apellido, nombres válidos
+   if (std::regex_match(linea, grupos, profesor))
+   {
+      return validarCedula(grupos[1].str()) && validarNombre(grupos[2].str())
+          && validarNombre(grupos[3].str());
+   }
+   // Línea de franja: la hora ya la limitó la regex; faltan la cédula y el aula
+   if (std::regex_match(linea, grupos, franja))
+   {
+      return validarCedula(grupos[1].str()) && validarAula(grupos[3].str());
+   }
+   // Línea de entrada o salida: cédula real, fecha existente y hora válida
+   if (std::regex_match(linea, grupos, asistencia))
+   {
+      return validarCedula(grupos[1].str()) && validarFecha(grupos[2].str())
+          && validarHora(grupos[3].str());
+   }
+   // No coincide con ninguna forma: tipo desconocido, campos faltantes o en otro orden, o vacía
+   return false;
 }

@@ -53,6 +53,12 @@ public:
    // Se usa para impedir el registro de asistencia en fines de semana.
    static bool esFinDeSemana(std::string fecha);
 
+   // Agregado en la ampliación (decisión 42): devuelve true si la línea tiene el formato de
+   // registros.txt: "0001 | TIPO | campo=valor | ...", con TIPO PROFESOR, FRANJA, ENTRADA o SALIDA
+   // y sus campos en orden. El número tiene de 4 a 6 dígitos. Cada valor se revisa con el validador que le corresponde.
+   // Devuelve false con cualquier otro formato, un tipo desconocido, un dato inválido o una línea vacía.
+   static bool validarLineaRegistro(std::string linea);
+
 protected:
 private:
 

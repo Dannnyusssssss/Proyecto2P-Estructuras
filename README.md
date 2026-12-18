@@ -1,7 +1,9 @@
 # Sistema de Asistencia Docente
 
 Proyecto de la Unidad 1, hecho en C++ con programación orientada a objetos, plantillas (templates)
-y una lista doblemente enlazada propia.
+y una lista doblemente enlazada propia. En el segundo parcial se agregaron estructuras de datos
+para buscar: árbol binario de búsqueda, trie con ordenamiento radix, búsqueda secuencial y binaria,
+y tablas hash abierta y cerrada.
 
 ## ¿Qué hace?
 
@@ -46,6 +48,20 @@ Se hacen con expresiones regulares en la clase `Validador`:
 - **Fecha:** formato `AAAA-MM-DD`, con control de días por mes y años bisiestos. Además se calcula el día de la semana para rechazar sábados y domingos.
 - **Opciones del menú:** solo números, sin ceros a la izquierda (`1` es válido; `01`, `00` y `001` no).
 
+## Estructuras de datos (segundo parcial)
+
+Las listas dobles siguen siendo las dueñas de los profesores y las asistencias. Las estructuras nuevas
+son **índices solo para buscar**: guardan punteros (o copias de texto) y nunca liberan los objetos.
+Se actualizan cada vez que se registra un profesor, se asigna una franja o se registra una entrada.
+
+| Estructura | Qué guarda | Para qué sirve |
+| --- | --- | --- |
+| Árbol binario de búsqueda | Profesores ordenados por cédula | Buscar un profesor sin recorrer la lista; recorridos preorden, inorden y postorden |
+| Trie de dígitos | Cédulas de los profesores, un nivel por dígito | Buscar cédulas y ordenarlas con radix (recorrer el trie de 0 a 9) |
+| Búsqueda secuencial y binaria | — | Comparar cuántas comparaciones hace cada búsqueda (la binaria usa las cédulas ordenadas por el trie) |
+| Hash abierto (encadenamiento) | Asistencias por su clave `cédula-fecha-HH:MM` | Saber al instante si una asistencia ya existe |
+| Hash cerrado (sondeo lineal) | `AULA#HH:MM` → cédula | Saber al instante si un aula está ocupada en una franja |
+
 ## Estructura del proyecto
 
 ```
@@ -58,6 +74,10 @@ Se hacen con expresiones regulares en la clase `Validador`:
 | --------------------------------------------------- | ------------------- | --------------------------------------------------------- |
 | `IMostrable.h`, `IIdentificable.h`, `IListaDoble.h` | `include/`          | Interfaces                                                |
 | `Nodo.h`, `ListaDoble.h`                            | `include/`          | Lista doble genérica (templates, solo `.h`)               |
+| `NodoArbol.h`, `ArbolBinario.h`                     | `include/`          | Árbol binario de búsqueda (templates, solo `.h`)          |
+| `NodoTrie.h`, `Trie.h`                              | `include/`          | Trie de dígitos con ordenamiento radix (templates, solo `.h`) |
+| `TablaHashAbierta.h`                                | `include/`          | Hash abierto por encadenamiento (template, solo `.h`)     |
+| `TablaHashCerrada`                                  | `include/` y `src/` | Hash cerrado con sondeo lineal y rehash                   |
 | `Hora`                                              | `include/` y `src/` | Guarda una hora como minutos desde medianoche             |
 | `Persona`, `Profesor`                               | `include/` y `src/` | Datos del profesor y sus franjas                          |
 | `FranjaHoraria`                                     | `include/` y `src/` | Horario, aula y reglas de la ventana de 10 minutos        |
@@ -80,14 +100,14 @@ La opción `-Iinclude` le indica al compilador dónde están los `.h`, y `-Itest
 **Programa:**
 
 ```
-g++ -std=c++17 -Wall -Wextra -Iinclude src/main.cpp src/Hora.cpp src/Validador.cpp src/Persona.cpp src/FranjaHoraria.cpp src/Profesor.cpp src/Asistencia.cpp src/SistemaAsistencia.cpp src/Menu.cpp -o asistencia.exe
+g++ -std=c++17 -Wall -Wextra -Iinclude src/main.cpp src/Hora.cpp src/Validador.cpp src/Persona.cpp src/FranjaHoraria.cpp src/Profesor.cpp src/Asistencia.cpp src/SistemaAsistencia.cpp src/Menu.cpp src/TablaHashCerrada.cpp -o asistencia.exe
 .\asistencia.exe
 ```
 
 **Pruebas de unidad:**
 
 ```
-g++ -std=c++17 -Wall -Wextra -Iinclude -Itests tests/pruebas_main.cpp tests/test_*.cpp src/Hora.cpp src/Validador.cpp src/Persona.cpp src/FranjaHoraria.cpp src/Profesor.cpp src/Asistencia.cpp src/SistemaAsistencia.cpp src/Menu.cpp -o pruebas.exe
+g++ -std=c++17 -Wall -Wextra -Iinclude -Itests tests/pruebas_main.cpp tests/test_*.cpp src/Hora.cpp src/Validador.cpp src/Persona.cpp src/FranjaHoraria.cpp src/Profesor.cpp src/Asistencia.cpp src/SistemaAsistencia.cpp src/Menu.cpp src/TablaHashCerrada.cpp -o pruebas.exe
 .\pruebas.exe
 ```
 
@@ -100,6 +120,12 @@ Opciones útiles de las pruebas:
 
 - **Administrador:** registrar profesores, asignar franjas (se elige una de las 7 y se escribe el aula), ver asistencias y ver profesores.
 - **Profesor:** al entrar se pide la cédula una sola vez. Dentro del menú se puede registrar la entrada, la salida y ver las propias asistencias sin volver a escribir la cédula.
+- **Búsquedas y consultas:**
+  1. Árbol binario: lo dibuja y muestra los recorridos preorden, inorden y postorden.
+  2. Trie de cédulas: lo dibuja y muestra las cédulas ordenadas con radix.
+  3. Buscar profesor: busca una cédula con búsqueda secuencial, binaria y en el árbol, y muestra cuántas comparaciones hizo cada una.
+  4. Hash abierto de asistencias: muestra cada cubeta con su cadena.
+  5. Hash cerrado de aulas ocupadas: muestra la tabla y permite consultar si un aula está ocupada en una franja.
 
 ## Uso de la hora y la fecha
 

@@ -769,3 +769,433 @@ TEST_CASE("SistemaAsistencia_mostrarProfesores_noIncluyeRechazados")
    CHECK(impreso == "No hay profesores registrados.\n");
    delete sistema;
 }
+
+// ---------------------------------------------------------------------
+// Árbol binario de profesores (ampliación, decisiones 33 y 34)
+// ---------------------------------------------------------------------
+
+// Clase auxiliar de prueba: registra las 7 cédulas de la sección 18.4 en ese orden.
+class AyudaEstructuras
+{
+public:
+   // Registra los 7 profesores; todos son válidos, así que el sistema los acepta.
+   static void registrarSiete(SistemaAsistencia* sistema)
+   {
+      std::string cedulas[7] = {"1710034065", "0926687856", "2401178906", "0502341175",
+                                "1309876546", "1804129532", "0104553219"};
+      for (int i = 0; i < 7; i++)
+      {
+         AyudaSistema::agregarProfesor(sistema, *(cedulas + i));
+      }
+   }
+};
+
+// Verifica que buscarEnArbol encuentre un profesor y cuente las comparaciones del árbol:
+// 1804129532 se encuentra en 3 (1710 -> 2401 -> 1804).
+TEST_CASE("SistemaAsistencia_buscarEnArbol_encontrado")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaEstructuras::registrarSiete(sistema);
+   int comparaciones = 0;
+   CHECK(sistema->buscarEnArbol("1804129532", comparaciones));
+   CHECK(comparaciones == 3);
+   delete sistema;
+}
+
+// Verifica que una cédula no registrada no se encuentre en el árbol.
+TEST_CASE("SistemaAsistencia_buscarEnArbol_inexistente")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaEstructuras::registrarSiete(sistema);
+   int comparaciones = 0;
+   CHECK_FALSE(sistema->buscarEnArbol("1710034066", comparaciones));
+   CHECK(comparaciones > 0);   // sí recorrió un camino del árbol antes de rendirse
+   delete sistema;
+}
+
+// Verifica que con el sistema vacío no se encuentre nada y no haya comparaciones.
+TEST_CASE("SistemaAsistencia_buscarEnArbol_sistemaVacio")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   int comparaciones = -1;
+   CHECK_FALSE(sistema->buscarEnArbol("1710034065", comparaciones));
+   CHECK(comparaciones == 0);
+   delete sistema;
+}
+
+// Verifica la sincronía (decisión 33): un profesor rechazado (cédula duplicada o inválida)
+// no entra al árbol, así que el árbol sigue teniendo solo al primero.
+TEST_CASE("SistemaAsistencia_buscarEnArbol_rechazadoNoSeIndexa")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarProfesor(sistema, "1710034065");   // duplicado: rechazado
+   AyudaSistema::agregarProfesor(sistema, "1710034066");   // verificador incorrecto: rechazado
+   int comparaciones = 0;
+   CHECK_FALSE(sistema->buscarEnArbol("1710034066", comparaciones));
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarArbol();
+      impreso = captura.texto();
+   }
+   CHECK(impreso.find("Inorden:   1710034065\n") != std::string::npos);   // un solo profesor
+   delete sistema;
+}
+
+// Verifica el mensaje de mostrarArbol cuando no hay profesores.
+TEST_CASE("SistemaAsistencia_mostrarArbol_vacio")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarArbol();
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "No hay profesores registrados.\n");
+   delete sistema;
+}
+
+// Verifica que mostrarArbol dibuje el árbol y muestre los tres recorridos de las 7 cédulas.
+TEST_CASE("SistemaAsistencia_mostrarArbol_conProfesores")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaEstructuras::registrarSiete(sistema);
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarArbol();
+      impreso = captura.texto();
+   }
+   CHECK(impreso.find("1710034065\n├── (izq) 0926687856\n") != std::string::npos);
+   CHECK(impreso.find("Preorden:  1710034065 0926687856 0502341175 0104553219 1309876546 2401178906 1804129532\n")
+         != std::string::npos);
+   CHECK(impreso.find("Inorden:   0104553219 0502341175 0926687856 1309876546 1710034065 1804129532 2401178906\n")
+         != std::string::npos);
+   CHECK(impreso.find("Postorden: 0104553219 0502341175 1309876546 0926687856 1804129532 2401178906 1710034065\n")
+         != std::string::npos);
+   delete sistema;
+}
+
+// Verifica que existeProfesor (que ahora busca en el árbol) siga funcionando con varios profesores.
+TEST_CASE("SistemaAsistencia_existeProfesor_conArbolSieteProfesores")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaEstructuras::registrarSiete(sistema);
+   CHECK(sistema->existeProfesor("0104553219"));
+   CHECK(sistema->existeProfesor("2401178906"));
+   CHECK_FALSE(sistema->existeProfesor("0000000001"));
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// Trie de cédulas (ampliación, decisión 35)
+// ---------------------------------------------------------------------
+
+// Verifica el mensaje de mostrarTrie cuando no hay profesores.
+TEST_CASE("SistemaAsistencia_mostrarTrie_vacio")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarTrie();
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "No hay profesores registrados.\n");
+   delete sistema;
+}
+
+// Verifica que mostrarTrie dibuje el trie y liste las 7 cédulas ordenadas con radix.
+TEST_CASE("SistemaAsistencia_mostrarTrie_cedulasOrdenadas")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaEstructuras::registrarSiete(sistema);
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarTrie();
+      impreso = captura.texto();
+   }
+   CHECK(impreso.find("└── 2401178906 → 2401178906\n") != std::string::npos);
+   CHECK(impreso.find("Cédulas ordenadas (radix): 0104553219 0502341175 0926687856 1309876546 "
+                      "1710034065 1804129532 2401178906\n") != std::string::npos);
+   delete sistema;
+}
+
+// Verifica la sincronía (decisión 33): un profesor rechazado no entra al trie.
+TEST_CASE("SistemaAsistencia_mostrarTrie_rechazadoNoSeIndexa")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarProfesor(sistema, "1710034065", "Juan3", "Pérez");   // duplicado y nombre inválido
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarTrie();
+      impreso = captura.texto();
+   }
+   CHECK(impreso.find("Cédulas ordenadas (radix): 1710034065\n") != std::string::npos);
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// Búsqueda secuencial y binaria (ampliación, decisión 36)
+// ---------------------------------------------------------------------
+
+// Verifica las tres búsquedas de 1804129532 con las 7 cédulas registradas en orden:
+// secuencial 6 (es el sexto registrado), binaria 2 (medio 1309, luego medio 1804) y árbol 3.
+TEST_CASE("SistemaAsistencia_buscarSecuencialBinaria_compararComparaciones")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaEstructuras::registrarSiete(sistema);
+   int secuencial = 0;
+   int binaria = 0;
+   int arbol = 0;
+   CHECK(sistema->buscarSecuencial("1804129532", secuencial));
+   CHECK(sistema->buscarBinaria("1804129532", binaria));
+   CHECK(sistema->buscarEnArbol("1804129532", arbol));
+   CHECK(secuencial == 6);
+   CHECK(binaria == 2);
+   CHECK(arbol == 3);
+   delete sistema;
+}
+
+// Verifica el primero y el último en orden de registro con la búsqueda secuencial:
+// 1710034065 se encuentra en 1 comparación y 0104553219 en 7.
+TEST_CASE("SistemaAsistencia_buscarSecuencial_primeroYUltimo")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaEstructuras::registrarSiete(sistema);
+   int comparaciones = 0;
+   CHECK(sistema->buscarSecuencial("1710034065", comparaciones));
+   CHECK(comparaciones == 1);
+   CHECK(sistema->buscarSecuencial("0104553219", comparaciones));
+   CHECK(comparaciones == 7);
+   delete sistema;
+}
+
+// Verifica la búsqueda binaria en el medio (1309876546, posición 3: 1 comparación),
+// en el primero del arreglo ordenado (0104553219: 3) y en el último (2401178906: 3).
+TEST_CASE("SistemaAsistencia_buscarBinaria_medioPrimeroUltimo")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaEstructuras::registrarSiete(sistema);
+   int comparaciones = 0;
+   CHECK(sistema->buscarBinaria("1309876546", comparaciones));
+   CHECK(comparaciones == 1);
+   CHECK(sistema->buscarBinaria("0104553219", comparaciones));
+   CHECK(comparaciones == 3);
+   CHECK(sistema->buscarBinaria("2401178906", comparaciones));
+   CHECK(comparaciones == 3);
+   delete sistema;
+}
+
+// Verifica que una cédula no registrada no se encuentre con ninguna de las tres:
+// la secuencial revisa los 7 y la binaria descarta mitades hasta quedarse sin elementos (3).
+TEST_CASE("SistemaAsistencia_buscarSecuencialBinaria_inexistente")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaEstructuras::registrarSiete(sistema);
+   int secuencial = 0;
+   int binaria = 0;
+   int arbol = 0;
+   CHECK_FALSE(sistema->buscarSecuencial("1710034066", secuencial));
+   CHECK_FALSE(sistema->buscarBinaria("1710034066", binaria));
+   CHECK_FALSE(sistema->buscarEnArbol("1710034066", arbol));
+   CHECK(secuencial == 7);
+   CHECK(binaria == 3);
+   delete sistema;
+}
+
+// Verifica que con el sistema vacío ninguna búsqueda encuentre nada ni haga comparaciones.
+TEST_CASE("SistemaAsistencia_buscarSecuencialBinaria_sistemaVacio")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   int secuencial = -1;
+   int binaria = -1;
+   CHECK_FALSE(sistema->buscarSecuencial("1710034065", secuencial));
+   CHECK_FALSE(sistema->buscarBinaria("1710034065", binaria));
+   CHECK(secuencial == 0);
+   CHECK(binaria == 0);
+   delete sistema;
+}
+
+// Verifica las búsquedas con un solo profesor: 1 comparación si está; si no está, la secuencial
+// y la binaria hacen también 1 comparación antes de rendirse.
+TEST_CASE("SistemaAsistencia_buscarSecuencialBinaria_unSoloProfesor")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   int comparaciones = 0;
+   CHECK(sistema->buscarSecuencial("1710034065", comparaciones));
+   CHECK(comparaciones == 1);
+   CHECK(sistema->buscarBinaria("1710034065", comparaciones));
+   CHECK(comparaciones == 1);
+   CHECK_FALSE(sistema->buscarSecuencial("0926687856", comparaciones));
+   CHECK(comparaciones == 1);
+   CHECK_FALSE(sistema->buscarBinaria("0926687856", comparaciones));
+   CHECK(comparaciones == 1);
+   delete sistema;
+}
+
+// Verifica la sincronía (decisión 33): un profesor rechazado por duplicado no entra a los índices,
+// así que la binaria (que usa el trie) sigue viendo un solo profesor.
+TEST_CASE("SistemaAsistencia_buscarBinaria_rechazadoNoSeIndexa")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   CHECK_FALSE(AyudaSistema::agregarProfesor(sistema, "1710034065", "Ana", "López"));   // duplicado
+   int comparaciones = 0;
+   CHECK(sistema->buscarBinaria("1710034065", comparaciones));
+   CHECK(comparaciones == 1);   // con dos copias el medio no sería el único elemento
+   CHECK(sistema->buscarSecuencial("1710034065", comparaciones));
+   CHECK(comparaciones == 1);
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// Hash abierto de asistencias (ampliación, decisión 37)
+// ---------------------------------------------------------------------
+
+// Verifica existeAsistencia antes y después de registrar la entrada (sincronía, decisión 33).
+TEST_CASE("SistemaAsistencia_existeAsistencia_antesYDespuesDeEntrada")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-03", "07:00"));
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05"));
+   CHECK(sistema->existeAsistencia("1710034065", "2026-11-03", "07:00"));
+   delete sistema;
+}
+
+// Verifica que la misma cédula y franja con otra fecha no exista (la fecha es parte de la clave).
+TEST_CASE("SistemaAsistencia_existeAsistencia_otraFecha")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-04", "07:00"));
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-03", "09:00"));   // otra franja
+   CHECK_FALSE(sistema->existeAsistencia("0926687856", "2026-11-03", "07:00"));   // otra cédula
+   delete sistema;
+}
+
+// Verifica que una entrada rechazada (tarde) no se indexe en el hash.
+TEST_CASE("SistemaAsistencia_existeAsistencia_entradaRechazadaNoSeIndexa")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   CHECK_FALSE(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:11"));
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-03", "07:00"));
+   delete sistema;
+}
+
+// Verifica el mensaje de mostrarHashAsistencias sin asistencias.
+TEST_CASE("SistemaAsistencia_mostrarHashAsistencias_vacio")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarHashAsistencias();
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "No hay asistencias registradas.\n");
+   delete sistema;
+}
+
+// Verifica que mostrarHashAsistencias muestre la asistencia en su cubeta (la 3, ver funcionHash).
+TEST_CASE("SistemaAsistencia_mostrarHashAsistencias_conAsistencia")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarHashAsistencias();
+      impreso = captura.texto();
+   }
+   CHECK(impreso.find("Asistencias: 1 | Cubetas: 11") != std::string::npos);
+   CHECK(impreso.find("[03] -> 1710034065-2026-11-03-07:00\n") != std::string::npos);
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// Hash cerrado de aulas ocupadas (ampliación, decisión 37)
+// ---------------------------------------------------------------------
+
+// Verifica que el aula asignada quede ocupada en su franja y que se encuentre con otra
+// mayúscula (a-101), devolviendo la cédula del profesor.
+TEST_CASE("SistemaAsistencia_aulaOcupada_otraMayuscula")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();   // 1710034065, 07:00, A-101
+   std::string cedula;
+   CHECK(sistema->aulaOcupada("A-101", "07:00", cedula));
+   CHECK(cedula == "1710034065");
+   cedula = "";
+   CHECK(sistema->aulaOcupada("a-101", "07:00", cedula));
+   CHECK(cedula == "1710034065");
+   delete sistema;
+}
+
+// Verifica que la misma aula en otra franja, y otra aula en la misma franja, estén libres.
+TEST_CASE("SistemaAsistencia_aulaOcupada_otraFranjaYOtraAula")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   std::string cedula = "sin cambio";
+   CHECK_FALSE(sistema->aulaOcupada("A-101", "09:00", cedula));
+   CHECK_FALSE(sistema->aulaOcupada("B-201", "07:00", cedula));
+   CHECK(cedula == "sin cambio");
+   delete sistema;
+}
+
+// Verifica la sincronía (decisión 33): una franja rechazada por aula ocupada no cambia el
+// hash; el aula sigue a nombre del primer profesor.
+TEST_CASE("SistemaAsistencia_aulaOcupada_franjaRechazadaNoSeIndexa")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   AyudaSistema::agregarProfesor(sistema, "0926687856", "Ana", "López");
+   CHECK_FALSE(AyudaSistema::agregarFranja(sistema, "0926687856", "07:00", "09:00", "a-101"));
+   std::string cedula;
+   CHECK(sistema->aulaOcupada("A-101", "07:00", cedula));
+   CHECK(cedula == "1710034065");
+   delete sistema;
+}
+
+// Verifica mostrarHashAulas sin franjas y con una franja (A-101#07:00 cae en la casilla 0).
+TEST_CASE("SistemaAsistencia_mostrarHashAulas_vacioYConFranja")
+{
+   SistemaAsistencia* vacio = new SistemaAsistencia();
+   SistemaAsistencia* conFranja = AyudaSistema::sistemaConFranja();
+   std::string impresoVacio;
+   std::string impresoFranja;
+   {
+      CapturaSalidaSistema captura;
+      vacio->mostrarHashAulas();
+      impresoVacio = captura.texto();
+   }
+   {
+      CapturaSalidaSistema captura;
+      conFranja->mostrarHashAulas();
+      impresoFranja = captura.texto();
+   }
+   CHECK(impresoVacio == "No hay franjas asignadas.\n");
+   CHECK(impresoFranja.find("[00] A-101#07:00 -> 1710034065 (ideal 00)\n") != std::string::npos);
+   delete vacio;
+   delete conFranja;
+}
+
+// Verifica que el aula se guarde en mayúsculas en el hash aunque se asigne en minúsculas.
+TEST_CASE("SistemaAsistencia_mostrarHashAulas_aulaEnMayusculas")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarFranja(sistema, "1710034065", "09:00", "11:00", "lab3");
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarHashAulas();
+      impreso = captura.texto();
+   }
+   CHECK(impreso.find("LAB3#09:00 -> 1710034065") != std::string::npos);
+   delete sistema;
+}

@@ -303,3 +303,91 @@ TEST_CASE("Validador_esFinDeSemana_fechasInvalidas")
    CHECK(Validador::esFinDeSemana("03-11-2026") == false);
    CHECK(Validador::esFinDeSemana("") == false);
 }
+
+// Verifica las cuatro formas válidas de línea de registros.txt (decisión 42), con los tipos
+// rellenados con espacios como los escribe el menú. Se aceptan porque tienen número, tipo
+// conocido, todos sus campos en orden y cada valor pasa su propio validador (tildes incluidas).
+TEST_CASE("Validador_validarLineaRegistro_validas")
+{
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | PROFESOR | cedula=1710034065 | nombre=Juan | apellido=Pérez") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | PROFESOR | cedula=0926687856 | nombre=María José | apellido=De la Cruz") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0003 | FRANJA   | cedula=1710034065 | inicio=07:00 | aula=A-101") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0004 | FRANJA   | cedula=1710034065 | inicio=19:00 | aula=Lab3") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0005 | ENTRADA  | cedula=1710034065 | fecha=2026-11-03 | hora=07:04") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0006 | SALIDA   | cedula=1710034065 | fecha=2026-11-03 | hora=09:02") == true);
+   // Con más de 9999 líneas el número crece a 5 dígitos y sigue siendo válido
+   CHECK(Validador::validarLineaRegistro(
+      "10000 | SALIDA   | cedula=1710034065 | fecha=2026-11-03 | hora=09:02") == true);
+}
+
+// Verifica que se rechacen líneas con la forma rota: sin número, número corto, tipo desconocido,
+// campo faltante, campos en otro orden o sin los separadores. Ninguna coincide con las regex.
+TEST_CASE("Validador_validarLineaRegistro_formatoRoto")
+{
+   CHECK(Validador::validarLineaRegistro(
+      "PROFESOR | cedula=1710034065 | nombre=Juan | apellido=Pérez") == false);     // sin número
+   CHECK(Validador::validarLineaRegistro(
+      "01 | PROFESOR | cedula=1710034065 | nombre=Juan | apellido=Pérez") == false); // número de 2 dígitos
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | ALUMNO   | cedula=1710034065 | nombre=Juan | apellido=Pérez") == false); // tipo desconocido
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | PROFESOR | cedula=1710034065 | nombre=Juan") == false);                // falta el apellido
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | FRANJA   | cedula=1710034065 | aula=A-101 | inicio=07:00") == false);  // campos en otro orden
+   CHECK(Validador::validarLineaRegistro(
+      "0001 PROFESOR cedula=1710034065 nombre=Juan apellido=Pérez") == false);      // sin separadores
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | ENTRADA  | cedula=1710034065 | fecha=2026-11-03 | hora=07:04 | extra=1") == false); // campo de más
+}
+
+// Verifica el límite del número de línea: hasta 6 dígitos se acepta y con 7 o más se rechaza.
+// 99999999999 no cabe en un int: si pasara la regex, std::stoi fallaría al cargar registros.txt.
+// Se prueba en las tres formas porque cada una tiene su propia regex.
+TEST_CASE("Validador_validarLineaRegistro_numeroLimite")
+{
+   CHECK(Validador::validarLineaRegistro(
+      "999999 | PROFESOR | cedula=1710034065 | nombre=Juan | apellido=Pérez") == true);      // máximo
+   CHECK(Validador::validarLineaRegistro(
+      "1000000 | PROFESOR | cedula=1710034065 | nombre=Juan | apellido=Pérez") == false);    // 7 dígitos
+   CHECK(Validador::validarLineaRegistro(
+      "99999999999 | PROFESOR | cedula=1710034065 | nombre=Juan | apellido=Pérez") == false);
+   CHECK(Validador::validarLineaRegistro(
+      "99999999999 | FRANJA   | cedula=1710034065 | inicio=07:00 | aula=A-101") == false);
+   CHECK(Validador::validarLineaRegistro(
+      "99999999999 | ENTRADA  | cedula=1710034065 | fecha=2026-11-03 | hora=07:04") == false);
+}
+
+// Verifica que se rechacen líneas con la forma correcta pero un dato inválido: así una línea
+// editada a mano con una cédula falsa, una fecha inexistente o una franja que no existe no se carga.
+TEST_CASE("Validador_validarLineaRegistro_datosInvalidos")
+{
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | PROFESOR | cedula=1710034066 | nombre=Juan | apellido=Pérez") == false);  // verificador incorrecto
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | PROFESOR | cedula=1710034065 | nombre=Juan3 | apellido=Pérez") == false); // nombre con número
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | PROFESOR | cedula=1710034065 | nombre=Juan  | apellido=Pérez") == false); // espacio de más
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | FRANJA   | cedula=1710034065 | inicio=08:00 | aula=A-101") == false);    // no es un bloque
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | FRANJA   | cedula=1710034065 | inicio=07:00 | aula=A 101") == false);    // aula con espacio
+   CHECK(Validador::validarLineaRegistro(
+      "0003 | ENTRADA  | cedula=1710034065 | fecha=2026-02-30 | hora=07:04") == false); // fecha inexistente
+   CHECK(Validador::validarLineaRegistro(
+      "0003 | SALIDA   | cedula=1710034065 | fecha=2026-11-03 | hora=24:00") == false); // hora fuera de rango
+}
+
+// Verifica los textos vacíos y los comentarios: no son operaciones, así que no son líneas válidas
+// (el menú salta los comentarios antes de validar).
+TEST_CASE("Validador_validarLineaRegistro_vaciaYComentario")
+{
+   CHECK(Validador::validarLineaRegistro("") == false);
+   CHECK(Validador::validarLineaRegistro("   ") == false);
+   CHECK(Validador::validarLineaRegistro("# Registros del sistema de asistencia docente") == false);
+}

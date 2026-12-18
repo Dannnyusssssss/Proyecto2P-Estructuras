@@ -21,8 +21,13 @@
 ////////////////////////////////////////////////////////////////////////
 
 // Crea las dos listas vacías con new; el sistema es su dueño.
+// También crea vacíos los índices de búsqueda: el árbol de profesores (decisión 34) y el
+// trie de cédulas (decisión 35), el hash abierto de asistencias y el hash cerrado de aulas,
+// ambos con 11 casillas (decisión 37).
 SistemaAsistencia::SistemaAsistencia()
-   : profesores(new ListaDoble<Profesor>()), asistencias(new ListaDoble<Asistencia>())
+   : profesores(new ListaDoble<Profesor>()), asistencias(new ListaDoble<Asistencia>()),
+     arbolProfesores(new ArbolBinario<Profesor>()), trieCedulas(new Trie<Profesor>()),
+     hashAsistencias(new TablaHashAbierta<Asistencia>(11)), hashAulas(new TablaHashCerrada(11))
 {
 }
 
@@ -36,6 +41,18 @@ SistemaAsistencia::SistemaAsistencia()
 // los profesores liberan sus franjas, y las franjas y asistencias liberan sus horas.
 SistemaAsistencia::~SistemaAsistencia()
 {
+   // Primero se liberan los índices (decisión 32): solo liberan sus nodos y guardan punteros a
+   // objetos de las listas. Si se borraran después, los profesores ya no existirían
+   delete arbolProfesores;
+   arbolProfesores = nullptr;
+   delete trieCedulas;
+   trieCedulas = nullptr;
+   delete hashAsistencias;
+   hashAsistencias = nullptr;
+   delete hashAulas;
+   hashAulas = nullptr;
+
+   // Después las listas, que sí son dueñas de los objetos
    delete asistencias;
    delete profesores;
    asistencias = nullptr;
@@ -80,6 +97,12 @@ bool SistemaAsistencia::agregarProfesor(Profesor* pro)
 
    // Desde aquí la lista de profesores es dueña del objeto
    profesores->insertarFinal(pro);
+
+   // Sincronía de índices (decisión 33): como el profesor fue aceptado, también se indexa en el
+   // árbol. El árbol solo guarda el puntero; la dueña sigue siendo la lista
+   arbolProfesores->insertar(pro);
+   // Y en el trie de cédulas (decisión 35), también sin pasarle la propiedad
+   trieCedulas->insertar(pro);
    return true;
 }
 
@@ -148,7 +171,17 @@ bool SistemaAsistencia::agregarFranja(std::string cedula, FranjaHoraria* fra)
 
    // El profesor comprueba que sea predefinida, de su cédula, no duplicada y sin cruces.
    // Si la acepta, el profesor pasa a ser dueño de la franja
-   return profesor->agregarFranja(fra);
+   bool aceptada = profesor->agregarFranja(fra);
+
+   // Sincronía de índices (decisión 33): solo si se aceptó, se anota en el hash cerrado que esa
+   // aula (en mayúsculas) está ocupada en esa franja por este profesor. Se guardan copias de los
+   // textos, así que no importa que la franja ahora sea del profesor.
+   // Si se rechazó, no se toca ningún índice
+   if (aceptada)
+   {
+      hashAulas->insertar(enMayusculas(fra->getAula()) + "#" + fra->getHoraInicio()->toString(), cedula);
+   }
+   return aceptada;
 }
 
 ////////////////////////////////////////////////////////////////////////
@@ -210,6 +243,10 @@ bool SistemaAsistencia::registrarEntrada(std::string cedula, std::string fecha, 
    // hora no se libera: la asistencia guardó una copia y la original es de quien llamó
    nueva->registrarEntrada(hora);
    asistencias->insertarFinal(nueva);
+
+   // Sincronía de índices (decisión 33): la asistencia nueva también se indexa en el hash
+   // abierto. El hash solo guarda el puntero; la dueña sigue siendo la lista de asistencias
+   hashAsistencias->insertar(nueva);
    return true;
 }
 
@@ -352,10 +389,186 @@ bool SistemaAsistencia::existeProfesor(std::string cedula) const
       return false;
    }
 
-   // Reutiliza la búsqueda por clave de la lista: la clave de un Profesor es su cédula.
+   // Decisión 34: se busca en el árbol binario en lugar de recorrer la lista. En cada nodo se
+   // baja a un solo lado, así no se revisan todos los profesores. La clave del árbol es la cédula.
    // buscar devuelve el puntero al profesor (que sigue siendo de la lista) o nullptr si no está;
    // aquí solo se compara el puntero, no se guarda ni se libera
-   return profesores->buscar(cedula) != nullptr;
+   return arbolProfesores->buscar(cedula) != nullptr;
+}
+
+// Agregado en la ampliación (decisión 34).
+// Busca la cédula en el árbol y devuelve en comparaciones cuántos nodos revisó.
+// Devuelve true si la encontró. Solo consulta.
+bool SistemaAsistencia::buscarEnArbol(std::string cedula, int& comparaciones) const
+{
+   // El árbol cuenta las comparaciones (0 si está vacío) y devuelve nullptr si no la encuentra
+   return arbolProfesores->buscar(cedula, comparaciones) != nullptr;
+}
+
+// Agregado en la ampliación (decisión 34).
+// Dibuja el árbol con ramas y muestra los tres recorridos, cada uno en su línea.
+void SistemaAsistencia::mostrarArbol(void) const
+{
+   if (arbolProfesores->estaVacio())
+   {
+      std::cout << "No hay profesores registrados." << std::endl;
+      return;
+   }
+   std::cout << "Árbol binario de búsqueda de profesores (por cédula):" << std::endl;
+   arbolProfesores->imprimir();
+   std::cout << "Preorden:  " << arbolProfesores->preorden() << std::endl;
+   std::cout << "Inorden:   " << arbolProfesores->inorden() << std::endl;
+   std::cout << "Postorden: " << arbolProfesores->postorden() << std::endl;
+}
+
+// Agregado en la ampliación (decisión 35).
+// Dibuja el trie y luego lista las cédulas ordenadas con el radix del trie.
+void SistemaAsistencia::mostrarTrie(void) const
+{
+   int total = trieCedulas->getCantidad();
+   if (total == 0)
+   {
+      std::cout << "No hay profesores registrados." << std::endl;
+      return;
+   }
+   std::cout << "Trie de cédulas (un nivel por dígito):" << std::endl;
+   trieCedulas->imprimir();
+
+   // Arreglo dinámico de punteros donde el trie deja los profesores ordenados.
+   // El arreglo es del sistema; los profesores siguen siendo de la lista
+   Profesor** ordenados = new Profesor*[total];
+   int n = 0;
+   trieCedulas->ordenar(ordenados, n);
+
+   std::cout << "Cédulas ordenadas (radix):";
+   for (int i = 0; i < n; i++)
+   {
+      std::cout << " " << (*(ordenados + i))->getCedula();   // casilla i con aritmética de punteros
+   }
+   std::cout << std::endl;
+
+   // Se libera solo el arreglo (delete[] porque se creó con new[]), nunca los profesores
+   delete[] ordenados;
+}
+
+// Agregado en la ampliación (decisión 36).
+// Búsqueda secuencial: revisa los profesores uno por uno, desde el primero registrado, hasta
+// encontrar la cédula o acabar la lista. En el peor caso compara con todos (orden n).
+bool SistemaAsistencia::buscarSecuencial(std::string cedula, int& comparaciones) const
+{
+   comparaciones = 0;
+   // Se recorre con getTamanio() y obtener(i), métodos de la interfaz de la lista
+   for (int i = 0; i < profesores->getTamanio(); i++)
+   {
+      comparaciones++;   // se compara la cédula buscada con la del profesor i
+      if (profesores->obtener(i)->getCedula() == cedula)
+      {
+         return true;   // encontrada: no hace falta seguir
+      }
+   }
+   // Se revisó toda la lista sin encontrarla
+   return false;
+}
+
+// Agregado en la ampliación (decisión 36).
+// Búsqueda binaria: necesita los datos ordenados, así que primero el trie entrega los profesores
+// ordenados por cédula (radix). Luego en cada paso compara con el elemento del medio y descarta
+// la mitad donde no puede estar (orden log n).
+bool SistemaAsistencia::buscarBinaria(std::string cedula, int& comparaciones) const
+{
+   comparaciones = 0;
+   int total = trieCedulas->getCantidad();
+   if (total == 0)
+   {
+      return false;   // sin profesores no hay nada que buscar
+   }
+
+   // Arreglo dinámico temporal con los profesores ordenados. El arreglo es de este método;
+   // los profesores siguen siendo de la lista
+   Profesor** ordenados = new Profesor*[total];
+   int n = 0;
+   trieCedulas->ordenar(ordenados, n);
+
+   // Límites de la parte del arreglo donde todavía puede estar la cédula
+   int bajo = 0;         // primera posición posible
+   int alto = n - 1;     // última posición posible
+   bool encontrado = false;
+
+   // Mientras la parte no esté vacía
+   while (bajo <= alto)
+   {
+      // Medio calculado así en vez de (bajo + alto) / 2 para no desbordar con números grandes
+      int medio = bajo + (alto - bajo) / 2;
+      std::string cedulaMedio = (*(ordenados + medio))->getCedula();   // casilla medio del arreglo
+      comparaciones++;   // se compara la cédula buscada con la del medio
+
+      if (cedula == cedulaMedio)
+      {
+         encontrado = true;   // está justo en el medio
+         break;
+      }
+      else if (cedula < cedulaMedio)
+      {
+         alto = medio - 1;    // es menor: solo puede estar en la mitad izquierda
+      }
+      else
+      {
+         bajo = medio + 1;    // es mayor: solo puede estar en la mitad derecha
+      }
+   }
+
+   // Se libera solo el arreglo temporal (delete[] por haberlo creado con new[]), nunca los profesores
+   delete[] ordenados;
+   return encontrado;
+}
+
+// Agregado en la ampliación (decisión 37).
+// Arma la clave con el mismo formato que Asistencia::getClave y la busca en el hash abierto:
+// solo se revisa la cadena de una cubeta, no todas las asistencias.
+bool SistemaAsistencia::existeAsistencia(std::string cedula, std::string fecha, std::string horaInicio) const
+{
+   std::string clave = cedula + "-" + fecha + "-" + horaInicio;   // ej. 1710034065-2026-11-03-07:00
+   return hashAsistencias->buscar(clave) != nullptr;
+}
+
+// Agregado en la ampliación (decisión 37).
+// Muestra los datos generales de la tabla y luego cada cubeta con su cadena.
+void SistemaAsistencia::mostrarHashAsistencias(void) const
+{
+   if (hashAsistencias->getCantidad() == 0)
+   {
+      std::cout << "No hay asistencias registradas." << std::endl;
+      return;
+   }
+   std::cout << "Hash abierto de asistencias (encadenamiento)" << std::endl;
+   std::cout << "Asistencias: " << hashAsistencias->getCantidad()
+             << " | Cubetas: " << hashAsistencias->getCapacidad()
+             << " | Factor de carga: " << hashAsistencias->factorCarga() << std::endl;
+   hashAsistencias->mostrar();
+}
+
+// Agregado en la ampliación (decisión 37).
+// Arma la clave AULA#HH:MM con el aula en mayúsculas y la busca en el hash cerrado.
+bool SistemaAsistencia::aulaOcupada(std::string aula, std::string horaInicio, std::string& cedula) const
+{
+   // buscar solo cambia cedula si encuentra la clave
+   return hashAulas->buscar(enMayusculas(aula) + "#" + horaInicio, cedula);
+}
+
+// Agregado en la ampliación (decisión 37).
+// Muestra los datos generales de la tabla y luego sus casillas.
+void SistemaAsistencia::mostrarHashAulas(void) const
+{
+   if (hashAulas->getCantidad() == 0)
+   {
+      std::cout << "No hay franjas asignadas." << std::endl;
+      return;
+   }
+   std::cout << "Hash cerrado de aulas ocupadas (direccionamiento abierto, sondeo lineal)" << std::endl;
+   std::cout << "Aulas ocupadas: " << hashAulas->getCantidad()
+             << " | Casillas: " << hashAulas->getCapacidad()
+             << " | Factor de carga: " << hashAulas->factorCarga() << std::endl;
+   hashAulas->mostrar();
 }
 
 // Método privado auxiliar (decisión 25).
@@ -396,4 +609,20 @@ bool SistemaAsistencia::mismaAula(std::string a, std::string b) const
 
    // Todos los caracteres coincidieron: es la misma aula
    return true;
+}
+
+// Método privado auxiliar (decisión 37).
+// Recorre la copia del aula y pasa cada minúscula a mayúscula, igual que mismaAula.
+std::string SistemaAsistencia::enMayusculas(std::string aula) const
+{
+   for (std::string::size_type i = 0; i < aula.length(); i++)
+   {
+      // En ASCII las minúsculas están 32 posiciones después de las mayúsculas;
+      // números y guiones no se tocan
+      if (aula[i] >= 'a' && aula[i] <= 'z')
+      {
+         aula[i] = aula[i] - ('a' - 'A');
+      }
+   }
+   return aula;   // se modificó la copia recibida por valor, no el aula original
 }
