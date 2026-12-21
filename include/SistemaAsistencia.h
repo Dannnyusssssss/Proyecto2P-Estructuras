@@ -82,6 +82,24 @@ public:
    // Desde el paso 40 (decisión 61) salen ordenadas por fecha y hora de inicio de la franja (Shellsort).
    void mostrarAsistenciaProfesor(std::string cedula) const;
 
+   // Agregado en el paso 42 (decisión 64): muestra las asistencias en el orden en que se registraron (el de la
+   // lista), o "No hay asistencias registradas.". Es el «antes» de la consulta «Asistencias en orden».
+   void mostrarAsistenciasRegistro(void) const;
+
+   // Agregado en el paso 42 (decisión 64): devuelve cuántas comparaciones hace Shellsort para ordenar todas las
+   // asistencias por fecha y hora (0 si hay una o ninguna). Ordena una copia de los punteros: la lista no cambia.
+   int comparacionesShellsort(void) const;
+
+   // Agregados en el paso 42 (decisión 64), para la línea de estado de los menús: cuántos profesores hay
+   // registrados, cuántas clases (franjas) tienen asignadas entre todos y cuántas asistencias se registraron.
+   int getCantidadProfesores(void) const;
+   int getCantidadClases(void) const;
+   int getCantidadAsistencias(void) const;
+
+   // Agregado en el paso 42 (decisión 64): deja en ocupadas las casillas ocupadas del hash cerrado de aulas y en
+   // capacidad su número total de casillas (crece con el rehash).
+   void ocupacionAulas(int& ocupadas, int& capacidad) const;
+
    // Agregado al modelo (decisión 10, aprobada en la Fase 11): muestra cada profesor con
    // sus franjas, o "No hay profesores registrados." si no hay ninguno.
    void mostrarProfesores(void) const;

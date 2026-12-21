@@ -152,8 +152,8 @@ TEST_CASE("ArchivoRegistros_guardarClase_sinNombre")
    ArchivoTemporal temporal("prueba_sin_nombre.tmp", "");
    ArchivoRegistros* registros = new ArchivoRegistros("prueba_sin_nombre.tmp");
    SistemaAsistencia* sistema = new SistemaAsistencia();
-   CHECK(registros->guardarClase(sistema, "1710034065", "19:00", "LAB3"));
-   CHECK(temporal.leer().find("0001 | ASIGNAR CLASE  | cédula=1710034065 | horario=19:00-21:00 | aula=LAB3\n")
+   CHECK(registros->guardarClase(sistema, "1710034065", "19:00", "C-301"));
+   CHECK(temporal.leer().find("0001 | ASIGNAR CLASE  | cédula=1710034065 | horario=19:00-21:00 | aula=C-301\n")
          != std::string::npos);
    delete sistema;
    delete registros;
@@ -373,7 +373,7 @@ TEST_CASE("ArchivoRegistros_cargar_otrosMotivos")
       "0001 | NUEVO PROFESOR | cédula=0926687856 | nombre=Ana | apellido=Ruiz\n"
       "0002 | NUEVO PROFESOR | cédula=1710034065 | nombre=Juan | apellido=Pérez\n"
       "0003 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-09:00 | aula=A-101\n"
-      "0007 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-09:00 | aula=LAB3\n");
+      "0007 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-09:00 | aula=B-202\n");
    ArchivoRegistros* registros = new ArchivoRegistros("prueba_motivos.tmp");
    SistemaAsistencia* sistema = new SistemaAsistencia();
    std::string salida;

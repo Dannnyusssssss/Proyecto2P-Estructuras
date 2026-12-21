@@ -1,6 +1,7 @@
 // Archivo: test_Teclado.cpp
-// Pruebas de unidad de la clase Teclado (decisión 63). Solo se prueba revisarTecla, el método puro que decide
-// si una tecla se acepta: las lecturas tecla por tecla son interactivas y se prueban a mano.
+// Pruebas de unidad de la clase Teclado (decisión 63). Se prueban los métodos puros: revisarTecla, que decide
+// si una tecla se acepta, y aplicarTecla, que dice cómo queda el campo (paso 42). Las lecturas tecla por tecla
+// son interactivas y se prueban a mano.
 
 #include "doctest.h"
 #include "Teclado.h"
@@ -27,14 +28,29 @@ public:
    {
       return Teclado::revisarTecla(tecla, texto, Teclado::getCampoSiNo(), 0, 0);
    }
+
+   // Revisa una tecla en un campo de aula (A-101) que ya tiene 'texto' escrito
+   static std::string aula(int tecla, std::string texto)
+   {
+      return Teclado::revisarTecla(tecla, texto, Teclado::getCampoAula(), 0, 0);
+   }
+
+   // Cómo queda un campo de aula después de una tecla aceptada
+   static std::string aplicarAula(int tecla, std::string texto)
+   {
+      return Teclado::aplicarTecla(tecla, texto, Teclado::getCampoAula());
+   }
 };
 
-// Verifica que los tres tipos de campo tengan códigos distintos (si dos coincidieran, revisarTecla los confundiría).
+// Verifica que los cuatro tipos de campo tengan códigos distintos (si dos coincidieran, revisarTecla los confundiría).
 TEST_CASE("Teclado_getCampos_distintos")
 {
    CHECK(Teclado::getCampoDigitos() != Teclado::getCampoOpcion());
    CHECK(Teclado::getCampoDigitos() != Teclado::getCampoSiNo());
    CHECK(Teclado::getCampoOpcion() != Teclado::getCampoSiNo());
+   CHECK(Teclado::getCampoAula() != Teclado::getCampoDigitos());
+   CHECK(Teclado::getCampoAula() != Teclado::getCampoOpcion());
+   CHECK(Teclado::getCampoAula() != Teclado::getCampoSiNo());
 }
 
 // Verifica que en un campo de dígitos se acepten del 0 al 9 (límites incluidos), con el campo vacío o a medias.
@@ -169,4 +185,95 @@ TEST_CASE("Teclado_revisarTecla_sinEstado")
    AyudaTeclado::digitos('3', "12", 5);
    AyudaTeclado::opcion('9', 0, 3);
    CHECK(AyudaTeclado::digitos('a', "12", 5) == primera);
+}
+
+// ---------------------------------------------------------------------
+// Aula con formato fijo A-101 (paso 42)
+// ---------------------------------------------------------------------
+
+// Verifica la primera tecla: solo una letra (mayúscula o minúscula, límites A, Z, a y z); dígitos, guion,
+// signos, la ñ y las teclas especiales se rechazan con «primero una letra».
+TEST_CASE("Teclado_revisarTecla_aulaPrimeraTecla")
+{
+   CHECK(AyudaTeclado::aula('A', "") == "");
+   CHECK(AyudaTeclado::aula('Z', "") == "");
+   CHECK(AyudaTeclado::aula('a', "") == "");
+   CHECK(AyudaTeclado::aula('z', "") == "");
+   CHECK(AyudaTeclado::aula('1', "") == "primero una letra");
+   CHECK(AyudaTeclado::aula('-', "") == "primero una letra");
+   CHECK(AyudaTeclado::aula('@', "") == "primero una letra");   // justo antes de la 'A' en la tabla ASCII
+   CHECK(AyudaTeclado::aula('[', "") == "primero una letra");   // justo después de la 'Z'
+   CHECK(AyudaTeclado::aula(0xC3, "") == "primero una letra");  // primer byte de la ñ o de una letra con tilde
+   CHECK(AyudaTeclado::aula(256 + 72, "") == "primero una letra");   // flecha arriba
+}
+
+// Verifica las teclas después de la letra: el guion y los dígitos se aceptan; otra letra, no.
+TEST_CASE("Teclado_revisarTecla_aulaDespuesDeLaLetra")
+{
+   CHECK(AyudaTeclado::aula('-', "A") == "");
+   CHECK(AyudaTeclado::aula('1', "A") == "");
+   CHECK(AyudaTeclado::aula('B', "A") == "solo dígitos");
+   CHECK(AyudaTeclado::aula('-', "A-") == "solo dígitos");   // un segundo guion no
+   CHECK(AyudaTeclado::aula('0', "A-") == "");
+}
+
+// Verifica el límite de 3 dígitos: el tercero se acepta y el cuarto se rechaza.
+TEST_CASE("Teclado_revisarTecla_aulaLimite")
+{
+   CHECK(AyudaTeclado::aula('1', "A-10") == "");
+   CHECK(AyudaTeclado::aula('1', "A-101") == "máximo 3 dígitos");
+   CHECK(AyudaTeclado::aula('x', "A-10") == "solo dígitos");
+}
+
+// Verifica que Enter solo confirme el aula completa y diga qué falta en cada caso.
+TEST_CASE("Teclado_revisarTecla_aulaEnter")
+{
+   CHECK(AyudaTeclado::aula('\r', "") == "escriba el aula (ej. A-101)");
+   CHECK(AyudaTeclado::aula('\r', "A") == "faltan 3 dígitos");
+   CHECK(AyudaTeclado::aula('\r', "A-") == "faltan 3 dígitos");
+   CHECK(AyudaTeclado::aula('\r', "A-1") == "faltan 2 dígitos");
+   CHECK(AyudaTeclado::aula('\r', "A-10") == "falta 1 dígito");
+   CHECK(AyudaTeclado::aula('\r', "A-101") == "");
+}
+
+// Verifica Retroceso en el aula: se acepta si hay algo escrito.
+TEST_CASE("Teclado_revisarTecla_aulaRetroceso")
+{
+   CHECK(AyudaTeclado::aula('\b', "") == "nada que borrar");
+   CHECK(AyudaTeclado::aula('\b', "A") == "");
+   CHECK(AyudaTeclado::aula('\b', "A-101") == "");
+}
+
+// Verifica cómo se escribe el aula: la letra pasa a mayúscula y el guion se escribe solo con el primer dígito
+// (o queda si se escribió a mano); los demás dígitos se agregan al final.
+TEST_CASE("Teclado_aplicarTecla_aulaEscribir")
+{
+   CHECK(AyudaTeclado::aplicarAula('a', "") == "A");
+   CHECK(AyudaTeclado::aplicarAula('B', "") == "B");
+   CHECK(AyudaTeclado::aplicarAula('1', "A") == "A-1");
+   CHECK(AyudaTeclado::aplicarAula('-', "A") == "A-");
+   CHECK(AyudaTeclado::aplicarAula('1', "A-") == "A-1");
+   CHECK(AyudaTeclado::aplicarAula('0', "A-1") == "A-10");
+   CHECK(AyudaTeclado::aplicarAula('1', "A-10") == "A-101");
+   CHECK(AyudaTeclado::aplicarAula('\r', "A-101") == "A-101");   // Enter no cambia nada
+}
+
+// Verifica Retroceso en el aula: borra el último carácter, y al borrar el primer dígito también quita el guion.
+TEST_CASE("Teclado_aplicarTecla_aulaBorrar")
+{
+   CHECK(AyudaTeclado::aplicarAula('\b', "A-101") == "A-10");
+   CHECK(AyudaTeclado::aplicarAula('\b', "A-1") == "A");
+   CHECK(AyudaTeclado::aplicarAula('\b', "A-") == "A");
+   CHECK(AyudaTeclado::aplicarAula('\b', "A") == "");
+   CHECK(AyudaTeclado::aplicarAula('\b', "") == "");
+}
+
+// Verifica que en los otros campos aplicarTecla solo agregue o quite al final, sin mayúsculas ni guiones.
+TEST_CASE("Teclado_aplicarTecla_otrosCampos")
+{
+   CHECK(Teclado::aplicarTecla('7', "171", Teclado::getCampoDigitos()) == "1717");
+   CHECK(Teclado::aplicarTecla('\b', "1717", Teclado::getCampoDigitos()) == "171");
+   CHECK(Teclado::aplicarTecla('3', "", Teclado::getCampoOpcion()) == "3");
+   CHECK(Teclado::aplicarTecla('s', "", Teclado::getCampoSiNo()) == "s");   // la s no pasa a mayúscula
+   CHECK(Teclado::aplicarTecla('\r', "s", Teclado::getCampoSiNo()) == "s");
 }

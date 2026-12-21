@@ -200,10 +200,11 @@ bool Validador::validarFecha(std::string fecha)
 // Valida el nombre de un aula.
 bool Validador::validarAula(std::string aula)
 {
-   // Uno o más bloques de letras o dígitos, unidos por un solo guion.
-   // Acepta "A-101", "Lab3", "B2-LAB-1".
-   // Rechaza vacío, espacios ("A 101"), símbolos ("!"), guion al inicio o al final y "--".
-   static const std::regex patron(R"(^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$)");
+   // Formato fijo (paso 42): una letra mayúscula, un guion y exactamente 3 dígitos.
+   // Acepta "A-101", "B-201", "Z-000".
+   // Rechaza minúsculas ("a-101": quien llama la pasa antes a mayúsculas con enMayusculas), vacío, sin guion
+   // ("A101"), más o menos dígitos ("A-10", "A-1010"), dos letras ("AB-101"), espacios y símbolos.
+   static const std::regex patron(R"(^[A-Z]-\d{3}$)");
    return std::regex_match(aula, patron);
 }
 
@@ -390,7 +391,7 @@ bool Validador::validarLineaRegistro(std::string linea)
       // La franja dura exactamente 2 horas: "07:00-09:00" sí, "07:00-11:00" no (aritmética, no regex)
       int inicio = std::stoi(grupos[2].str());
       int fin = std::stoi(grupos[3].str());
-      return validarCedula(grupos[1].str()) && fin == inicio + 2 && validarAula(grupos[4].str());
+      return validarCedula(grupos[1].str()) && fin == inicio + 2 && validarAula(enMayusculas(grupos[4].str()));
    }
    if (std::regex_match(linea, grupos, marcar))
    {
@@ -409,7 +410,7 @@ bool Validador::validarLineaRegistro(std::string linea)
    // Línea de franja: la hora ya la limitó la regex; faltan la cédula y el aula
    if (std::regex_match(linea, grupos, franja))
    {
-      return validarCedula(grupos[1].str()) && validarAula(grupos[3].str());
+      return validarCedula(grupos[1].str()) && validarAula(enMayusculas(grupos[3].str()));
    }
    // Línea de entrada o salida: cédula real, fecha existente y hora válida
    if (std::regex_match(linea, grupos, asistencia))

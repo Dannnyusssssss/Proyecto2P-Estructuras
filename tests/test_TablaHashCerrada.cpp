@@ -246,7 +246,7 @@ TEST_CASE("TablaHashCerrada_factorCarga_dosClaves")
 TEST_CASE("TablaHashCerrada_rehash_limite")
 {
    TablaHashCerrada* tabla = new TablaHashCerrada();
-   std::string aulas[8] = {"A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8"};
+   std::string aulas[8] = {"A-001", "A-002", "A-003", "A-004", "A-005", "A-006", "A-007", "A-008"};
    for (int i = 0; i < 7; i++)
    {
       tabla->insertar(*(aulas + i) + "#07:00", "1710034065");
@@ -263,7 +263,7 @@ TEST_CASE("TablaHashCerrada_rehash_limite")
 TEST_CASE("TablaHashCerrada_rehash_conservaTodo")
 {
    TablaHashCerrada* tabla = new TablaHashCerrada();
-   std::string aulas[10] = {"A-101", "A-102", "A-103", "B-201", "B-202", "LAB1", "LAB2", "LAB3", "C-1", "C-2"};
+   std::string aulas[10] = {"A-101", "A-102", "A-103", "B-201", "B-202", "C-301", "C-302", "C-303", "D-101", "D-102"};
    for (int i = 0; i < 10; i++)
    {
       CHECK(tabla->insertar(*(aulas + i) + "#07:00", *(aulas + i)));

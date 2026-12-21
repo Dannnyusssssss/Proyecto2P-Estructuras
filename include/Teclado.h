@@ -1,6 +1,6 @@
 // Archivo: Teclado.h
-// Contiene la declaración de la clase Teclado, que lee números, opciones y respuestas s/n tecla por tecla
-// sin dejar escribir caracteres inválidos (hito 21, decisión 63).
+// Contiene la declaración de la clase Teclado, que lee números, aulas, opciones y respuestas s/n tecla por tecla
+// sin dejar escribir caracteres inválidos (hito 21, decisión 63; el aula, paso 42).
 
 #if !defined(__Proyecto_Teclado_h)
 #define __Proyecto_Teclado_h
@@ -8,10 +8,10 @@
 #include <string>
 
 // Clase Teclado
-// Responsabilidad: leer de la consola los datos que solo admiten ciertas teclas (cédula, NRC, opciones de los menús
-// y respuestas s/n) y rechazar cada tecla inválida en el momento, con el motivo junto al campo (prevención de
-// errores). No conoce las reglas del sistema ni valida cédulas: solo filtra teclas. Los nombres y el aula no pasan
-// por aquí: se leen con getline y se validan al presionar Enter (decisión 62).
+// Responsabilidad: leer de la consola los datos que solo admiten ciertas teclas (cédula, NRC, aula, opciones de los
+// menús y respuestas s/n) y rechazar cada tecla inválida en el momento, con el motivo junto al campo (prevención de
+// errores). No conoce las reglas del sistema ni valida cédulas: solo filtra teclas. Los nombres no pasan por aquí:
+// se leen con getline y se validan al presionar Enter (decisión 62).
 // Si la entrada no es una consola (por ejemplo, stdin redirigido desde un archivo), lee líneas completas con getline
 // y les aplica las mismas reglas, tecla por tecla.
 // Solo tiene métodos static, igual que Validador.
@@ -32,26 +32,40 @@ public:
    // Devuelve true para s o S y false para n o N. Si se terminó la entrada devuelve false (como responder que no).
    static bool leerSiNo(void);
 
+   // Lee un aula con el formato fijo A-101 (paso 42): la primera tecla solo acepta una letra y la pasa a mayúscula,
+   // el guion se escribe solo al escribir el primer dígito (o si se escribe a mano), y después solo se aceptan
+   // 3 dígitos. Enter confirma si está completa; Retroceso borra la última tecla (y al borrar el primer dígito
+   // también se quita el guion). Devuelve el aula ("A-101"), o "" si se terminó la entrada.
+   static std::string leerAula(void);
+
    // Método puro (sin entrada ni salida): decide si la tecla se acepta en un campo que ya tiene 'texto' escrito.
    // Devuelve "" si se acepta, o el motivo del rechazo para mostrarlo junto al campo («solo dígitos»,
    // «opción entre 0 y 5», «presione Enter o Retroceso», etc.). Enter aceptado significa «confirmar».
-   // - campo: getCampoDigitos(), getCampoOpcion() o getCampoSiNo().
+   // - campo: getCampoDigitos(), getCampoOpcion(), getCampoSiNo() o getCampoAula().
    // - minimo y maximo: en un campo de opción, el rango permitido; en un campo de dígitos, maximo es la cantidad
-   //   de dígitos (minimo no se usa); en un campo s/n no se usan.
+   //   de dígitos (minimo no se usa); en los campos s/n y de aula no se usan.
    // - tecla: el código de la tecla. Enter es '\r' y Retroceso es '\b'; las teclas especiales (flechas, F1...)
    //   llegan como 256 + su código y nunca se aceptan.
    static std::string revisarTecla(int tecla, std::string texto, int campo, int minimo, int maximo);
+
+   // Método puro: devuelve cómo queda el campo después de una tecla que revisarTecla ya aceptó.
+   // Retroceso quita el último carácter; Enter no cambia nada; cualquier otra tecla se agrega al final.
+   // En el campo de aula además: la letra pasa a mayúscula, el primer dígito trae el guion delante ("A" + '1' ->
+   // "A-1") y al borrar el primer dígito también se quita el guion ("A-1" -> "A").
+   static std::string aplicarTecla(int tecla, std::string texto, int campo);
 
    // Códigos de los tipos de campo, para llamar a revisarTecla (sin enum, regla 3)
    static int getCampoDigitos(void);
    static int getCampoOpcion(void);
    static int getCampoSiNo(void);
+   static int getCampoAula(void);
 
 private:
    // Tipos de campo
    static const int CAMPO_DIGITOS = 1;
    static const int CAMPO_OPCION = 2;
    static const int CAMPO_SI_NO = 3;
+   static const int CAMPO_AULA = 4;
 
    // Códigos de las teclas que tienen un significado propio
    static const int TECLA_ENTER = 13;       // '\r': así llega Enter con _getch
@@ -69,12 +83,13 @@ private:
    // Espera una tecla de la consola, sin mostrarla, y devuelve su código (teclas especiales: 256 + código).
    static int leerTecla(void);
 
-   // Cuántas columnas ocupa un texto UTF-8 en la consola (las tildes ocupan dos bytes pero una columna).
-   static int columnas(std::string texto);
-
    // Cambia el motivo que se ve a la derecha del campo: escribe el nuevo ("" = ninguno), tapa con espacios lo que
    // sobre del anterior y deja el cursor justo después del último carácter válido. No toca lo escrito.
    static void cambiarMotivo(std::string anterior, std::string nuevo);
+
+   // Cambia lo escrito en pantalla de 'anterior' a 'nuevo': borra con "\b \b" lo que sobra del anterior y escribe
+   // lo que le falta al nuevo (los dos difieren solo al final). Solo caracteres de un byte.
+   static void cambiarEscrito(std::string anterior, std::string nuevo);
 
    // Lee un campo de la consola tecla por tecla hasta que Enter lo confirme. Deja en 'escrito' lo aceptado.
    // Devuelve false si se terminó la entrada (Ctrl+C).

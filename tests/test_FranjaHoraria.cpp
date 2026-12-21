@@ -247,10 +247,10 @@ TEST_CASE("FranjaHoraria_constructorParametros_valido")
 {
    Hora* inicio = new Hora(7, 0);
    Hora* fin = new Hora(9, 0);
-   FranjaHoraria* franja = new FranjaHoraria(inicio, fin, "Lab3", "0926687856");
+   FranjaHoraria* franja = new FranjaHoraria(inicio, fin, "C-301", "0926687856");
    CHECK(franja->getHoraInicio() == inicio);
    CHECK(franja->getHoraFinal() == fin);
-   CHECK(franja->getAula() == "Lab3");
+   CHECK(franja->getAula() == "C-301");
    CHECK(franja->getCedulaProfesor() == "0926687856");
    delete franja;   // libera inicio y fin
 }

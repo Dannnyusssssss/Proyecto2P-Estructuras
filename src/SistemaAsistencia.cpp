@@ -134,17 +134,18 @@ bool SistemaAsistencia::agregarFranja(std::string cedula, FranjaHoraria* fra)
       return false;
    }
 
-   // El aula debe tener un formato válido (letras o dígitos, con guiones entre ellos)
+   // Paso 38b: el aula se guarda siempre en mayúsculas ("a-101" -> "A-101"), así se muestra igual en
+   // los listados venga del menú o de registros.txt. Se hace aquí porque todas las franjas pasan por este
+   // método. Si la franja se rechaza más abajo, quien llamó la recibe con el aula ya en mayúsculas, lo cual
+   // no cambia nada (es la misma aula, decisión 25)
+   fra->setAula(Validador::enMayusculas(fra->getAula()));
+
+   // Paso 42: el aula ya en mayúsculas debe tener el formato fijo A-101 (una letra, un guion y 3 dígitos).
+   // Se valida después de pasarla a mayúsculas para que "a-101" siga siendo la misma aula que "A-101"
    if (!Validador::validarAula(fra->getAula()))
    {
       return false;
    }
-
-   // Paso 38b: el aula se guarda siempre en mayúsculas ("a-101" -> "A-101"), así se muestra igual en
-   // los listados venga del menú o de una línea antigua de registros.txt. Se hace aquí porque todas las
-   // franjas pasan por este método. Si la franja se rechaza más abajo, quien llamó la recibe con el aula
-   // ya en mayúsculas, lo cual no cambia nada (es la misma aula, decisión 25)
-   fra->setAula(Validador::enMayusculas(fra->getAula()));
 
    // NRC (decisión 59): una franja sin NRC (vacío) se acepta, como las cargadas de líneas antiguas.
    // Si tiene, debe ser de 5 dígitos y no pertenecer a otro profesor; el mismo profesor sí puede
@@ -655,15 +656,9 @@ void SistemaAsistencia::construirGrafo(Grafo* grafo) const
       ListaDoble<FranjaHoraria>* franjas = profesor->getFranjas();
       for (int j = 0; j < franjas->getTamanio(); j++)
       {
-         // En mayúsculas, para que Lab3 y lab3 sean el mismo vértice (decisión 25)
+         // En mayúsculas, para que A-101 y a-101 sean el mismo vértice (decisión 25). Con el formato fijo
+         // A-101 (paso 42) un aula empieza siempre con una letra, así que nunca coincide con una cédula
          std::string aula = Validador::enMayusculas(franjas->obtener(j)->getAula());
-
-         // validarAula permite un aula formada solo por dígitos. Si coincidiera con una cédula válida, el
-         // aula y ese profesor serían un mismo vértice; el prefijo los mantiene separados
-         if (Validador::validarCedula(aula))
-         {
-            aula = "AULA-" + aula;
-         }
          grafo->agregarVertice(aula);   // si ya existe, no se repite
 
          // Decisión 60: la franja une profesor -> NRC -> aula. El vértice lleva "NRC " delante y un espacio,
@@ -959,3 +954,64 @@ std::string SistemaAsistencia::verticeDe(const Grafo* grafo, std::string texto) 
    return Validador::enMayusculas(texto);   // "nrc 12345" también queda como "NRC 12345"
 }
 
+// Agregado en el paso 42 (decisión 64).
+// Muestra las asistencias tal como están en la lista: en el orden en que se registraron.
+void SistemaAsistencia::mostrarAsistenciasRegistro(void) const
+{
+   if (asistencias->estaVacia())
+   {
+      std::cout << "No hay asistencias registradas." << std::endl;
+      return;
+   }
+   asistencias->mostrarTodos();   // la lista las recorre de la cabeza a la cola
+}
+
+// Agregado en el paso 42 (decisión 64).
+// Copia los punteros a un arreglo, lo ordena con Shellsort para contar las comparaciones y libera solo el
+// arreglo (índice sin dueño, decisión 32). La lista y las asistencias no cambian.
+int SistemaAsistencia::comparacionesShellsort(void) const
+{
+   int total = asistencias->getTamanio();
+   if (total < 2)
+   {
+      return 0;   // con una o ninguna no hay nada que comparar
+   }
+   Asistencia** arreglo = new Asistencia*[total];
+   for (int i = 0; i < total; i++)
+   {
+      *(arreglo + i) = asistencias->obtener(i);
+   }
+   int comparaciones = Ordenamiento::shellsort(arreglo, total);
+   delete[] arreglo;   // solo el arreglo de punteros
+   return comparaciones;
+}
+
+// Agregado en el paso 42 (decisión 64): profesores registrados.
+int SistemaAsistencia::getCantidadProfesores(void) const
+{
+   return profesores->getTamanio();
+}
+
+// Agregado en el paso 42 (decisión 64): suma las franjas de cada profesor.
+int SistemaAsistencia::getCantidadClases(void) const
+{
+   int total = 0;
+   for (int i = 0; i < profesores->getTamanio(); i++)
+   {
+      total += profesores->obtener(i)->getFranjas()->getTamanio();
+   }
+   return total;
+}
+
+// Agregado en el paso 42 (decisión 64): asistencias registradas (cada una es una franja en una fecha).
+int SistemaAsistencia::getCantidadAsistencias(void) const
+{
+   return asistencias->getTamanio();
+}
+
+// Agregado en el paso 42 (decisión 64): ocupación del hash cerrado de aulas.
+void SistemaAsistencia::ocupacionAulas(int& ocupadas, int& capacidad) const
+{
+   ocupadas = hashAulas->getCantidad();
+   capacidad = hashAulas->getCapacidad();
+}

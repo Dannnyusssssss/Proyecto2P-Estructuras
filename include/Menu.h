@@ -54,14 +54,14 @@ public:
 
 protected:
 private:
-   // Menú del administrador: registrar profesores, asignar franjas y consultar.
+   // Pantalla «Administración» (decisión 64): registrar profesores, ver profesores, asignar clases y ver asistencias.
    void menuAdministrador(void);
 
-   // Menú del profesor: registrar entrada, registrar salida y ver sus asistencias.
+   // Pantalla «Registro de asistencia» (decisión 64): el profesor marca su entrada o salida y ve sus asistencias.
    void menuProfesor(void);
 
-   // Agregado en la ampliación (método privado): submenú «Búsquedas y consultas»,
-   // que muestra las estructuras de búsqueda del sistema (árbol binario, trie, tablas hash y grafo).
+   // Agregado en la ampliación (método privado): pantalla «Consultas avanzadas» (decisión 64), que busca, ordena
+   // y relaciona los datos con las estructuras del sistema (árbol binario, trie, Shellsort, tablas hash y grafo).
    // Se repite hasta elegir 0 (volver) o hasta que se termine la entrada.
    void menuEstructuras(void);
 
@@ -78,8 +78,8 @@ private:
    // usuario (decisión 46).
    std::string obtenerFechaActual(void);
 
-   // Agregado en la ampliación (decisión 51; ajustado en la 54): pregunta «¿Abrir en ventana? (s/n)» hasta
-   // recibir s o n. Devuelve true con s. Fuera de Windows no pregunta nada y devuelve false.
+   // Agregado en la ampliación (decisión 51; ajustado en la 54): pregunta «¿Abrir en ventana? (s/n)»; Teclado solo
+   // deja escribir s o n y Enter confirma (decisión 63). Devuelve true con s. Fuera de Windows no pregunta nada y devuelve false.
    bool preguntarVentana(void);
 
    // Agregado en el hito 20 (decisión 54): le pide al sistema los datos del árbol de profesores (claves,
@@ -90,6 +90,18 @@ private:
    // aristas, y desde el paso 39 también el grupo DFS de cada vértice y la tabla de niveles BFS desde cada
    // vértice; se los pasa a la ventana y libera todo al cerrarse la ventana.
    void abrirGrafoEnVentana(void);
+
+   // Agregado en el paso 42 (decisión 64): devuelve la fecha y la hora del reloj como "2026-12-20 · 07:15",
+   // para la primera línea de cada pantalla.
+   std::string textoFechaHora(void);
+
+   // Agregado en el paso 42 (decisión 64): línea de estado de «Registro de asistencia» según la fecha del reloj:
+   // "Hoy: día laborable", "Hoy: feriado (nombre)" o "Hoy: fin de semana".
+   std::string estadoDelDia(void);
+
+   // Agregado en el paso 42 (decisión 64): muestra las 7 franjas con sus ventanas de entrada y salida y lee el
+   // número (1 a 7) con Teclado. Devuelve el número, o -1 si se terminó la entrada.
+   int elegirFranja(void);
 
    SistemaAsistencia* sistema;   // sistema con los profesores y asistencias (el menú es su dueño)
    VentanaGrafica* ventana;      // ventana gráfica y modo de dibujo según la tarjeta (el menú es su dueño)

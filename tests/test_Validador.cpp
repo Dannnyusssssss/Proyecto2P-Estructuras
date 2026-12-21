@@ -198,12 +198,14 @@ TEST_CASE("Validador_validarFecha_vacia")
 // validarAula
 // ---------------------------------------------------------------------
 
-// Verifica aulas válidas: con guion, sin guion y con varios guiones.
+// Verifica aulas válidas con el formato fijo del paso 42: una letra mayúscula, un guion y 3 dígitos,
+// incluidos los límites de la letra (A y Z) y de los dígitos (000 y 999).
 TEST_CASE("Validador_validarAula_validas")
 {
    CHECK(Validador::validarAula("A-101") == true);
-   CHECK(Validador::validarAula("Lab3") == true);
-   CHECK(Validador::validarAula("B2-LAB-1") == true);
+   CHECK(Validador::validarAula("B-201") == true);
+   CHECK(Validador::validarAula("Z-999") == true);
+   CHECK(Validador::validarAula("A-000") == true);
 }
 
 // Verifica que el NRC acepte exactamente 5 dígitos, incluido uno que empieza en cero (decisión 59).
@@ -244,6 +246,23 @@ TEST_CASE("Validador_validarAula_invalidas")
    CHECK(Validador::validarAula("-A101") == false);
    CHECK(Validador::validarAula("A101-") == false);
    CHECK(Validador::validarAula("A--101") == false);
+}
+
+// Verifica que se rechace todo lo que no sea exactamente letra, guion y 3 dígitos (paso 42): el formato
+// anterior ("Lab3", "B2-LAB-1"), sin guion, con 2 o 4 dígitos, dos letras, solo dígitos, la ñ y la
+// minúscula (quien llama la pasa a mayúsculas antes de validar).
+TEST_CASE("Validador_validarAula_formatoFijo")
+{
+   CHECK(Validador::validarAula("Lab3") == false);
+   CHECK(Validador::validarAula("B2-LAB-1") == false);
+   CHECK(Validador::validarAula("A101") == false);
+   CHECK(Validador::validarAula("A-10") == false);
+   CHECK(Validador::validarAula("A-1010") == false);
+   CHECK(Validador::validarAula("AB-101") == false);
+   CHECK(Validador::validarAula("1-101") == false);
+   CHECK(Validador::validarAula("Ñ-101") == false);
+   CHECK(Validador::validarAula("a-101") == false);
+   CHECK(Validador::validarAula(Validador::enMayusculas("a-101")) == true);
 }
 
 // Verifica que el aula vacía se rechace.
@@ -346,7 +365,7 @@ TEST_CASE("Validador_validarLineaRegistro_validas")
    CHECK(Validador::validarLineaRegistro(
       "0003 | FRANJA   | cedula=1710034065 | inicio=07:00 | aula=A-101") == true);
    CHECK(Validador::validarLineaRegistro(
-      "0004 | FRANJA   | cedula=1710034065 | inicio=19:00 | aula=Lab3") == true);
+      "0004 | FRANJA   | cedula=1710034065 | inicio=19:00 | aula=C-301") == true);
    CHECK(Validador::validarLineaRegistro(
       "0005 | ENTRADA  | cedula=1710034065 | fecha=2026-11-10 | hora=07:04") == true);
    CHECK(Validador::validarLineaRegistro(
@@ -459,7 +478,7 @@ TEST_CASE("Validador_validarLineaRegistro_formatoNuevoValidas")
    CHECK(Validador::validarLineaRegistro(
       "0002 | ASIGNAR CLASE  | cédula=1710034065 (Juan Pérez) | horario=07:00-09:00 | aula=A-101") == true);
    CHECK(Validador::validarLineaRegistro(
-      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=19:00-21:00 | aula=Lab3") == true);
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=19:00-21:00 | aula=c-301") == true);   // minúscula: se acepta
    CHECK(Validador::validarLineaRegistro(
       "0003 | MARCAR ENTRADA | cédula=1710034065 (Juan Pérez) | fecha=2026-11-10 | hora=07:01") == true);
    CHECK(Validador::validarLineaRegistro(
@@ -477,6 +496,10 @@ TEST_CASE("Validador_validarLineaRegistro_formatoNuevoInvalidas")
       "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-11:00 | aula=A-101") == false);  // 4 horas
    CHECK(Validador::validarLineaRegistro(
       "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=08:00-10:00 | aula=A-101") == false);  // no es un bloque
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-09:00 | aula=Lab3") == false);   // aula sin formato A-101
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | FRANJA   | cedula=1710034065 | inicio=07:00 | aula=Lab3") == false);   // también en el formato anterior
    CHECK(Validador::validarLineaRegistro(
       "0001 | NUEVO PROFESOR | cedula=1710034065 | nombre=Juan | apellido=Pérez") == false);      // sin tilde
    CHECK(Validador::validarLineaRegistro(

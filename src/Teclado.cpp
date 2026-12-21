@@ -1,11 +1,13 @@
 // Archivo: Teclado.cpp
 // Contiene la implementación de la clase Teclado (hito 21, decisión 63): lectura tecla por tecla de dígitos,
-// opciones y respuestas s/n, con el motivo de cada tecla rechazada junto al campo. Todo campo se confirma con Enter.
+// aulas (paso 42), opciones y respuestas s/n, con el motivo de cada tecla rechazada junto al campo (en rojo).
+// Todo campo se confirma con Enter.
 // <conio.h> (_getch) y <io.h> (_isatty) solo existen en Windows y solo se incluyen aquí; en otros sistemas
 // la lectura es siempre por líneas con getline.
 
 #include "Teclado.h"
 #include "Validador.h"
+#include "Pantalla.h"   // columnas (ancho en pantalla de un texto UTF-8) y error (motivo en rojo), paso 42
 #include <iostream>
 #ifdef _WIN32
 #include <conio.h>   // _getch: lee una tecla sin esperar Enter y sin mostrarla
@@ -32,6 +34,11 @@ int Teclado::getCampoSiNo(void)
    return CAMPO_SI_NO;
 }
 
+int Teclado::getCampoAula(void)
+{
+   return CAMPO_AULA;
+}
+
 // Decide si una tecla se acepta. No lee ni escribe nada: por eso se puede probar con doctest.
 std::string Teclado::revisarTecla(int tecla, std::string texto, int campo, int minimo, int maximo)
 {
@@ -44,7 +51,7 @@ std::string Teclado::revisarTecla(int tecla, std::string texto, int campo, int m
    bool esDigito = comun && Validador::validarOpcionMenu(comoTexto);
    int escritos = static_cast<int>(texto.size());
 
-   // Retroceso es igual en los tres campos: se acepta si hay algo escrito
+   // Retroceso es igual en todos los campos: se acepta si hay algo escrito
    if (tecla == TECLA_RETROCESO)
    {
       return (escritos > 0) ? "" : "nada que borrar";
@@ -110,7 +117,95 @@ std::string Teclado::revisarTecla(int tecla, std::string texto, int campo, int m
       return "solo s o n";
    }
 
-   return "campo desconocido";   // no debería ocurrir: los tres campos se cubren arriba
+   // Aula con formato fijo A-101 (paso 42): letra, guion y 3 dígitos. 'texto' ya incluye el guion si se escribió
+   if (campo == CAMPO_AULA)
+   {
+      // Dígitos escritos: lo que hay después de la letra y el guion
+      int digitos = (escritos > 2) ? escritos - 2 : 0;
+      if (tecla == TECLA_ENTER)
+      {
+         // Enter solo confirma el aula completa; si no, se dice qué falta
+         if (escritos == 0)
+         {
+            return "escriba el aula (ej. A-101)";
+         }
+         int faltan = 3 - digitos;
+         if (faltan <= 0)
+         {
+            return "";
+         }
+         return (faltan == 1) ? "falta 1 dígito" : "faltan " + std::to_string(faltan) + " dígitos";
+      }
+      if (escritos == 0)
+      {
+         // Primera tecla: solo una letra. Para saber si lo es sin armar otra regex fuera de Validador (regla 9),
+         // se pasa a mayúscula y se le agrega "-101": validarAula solo acepta el resultado si era una letra A-Z
+         bool esLetra = comun && Validador::validarAula(Validador::enMayusculas(comoTexto) + "-101");
+         return esLetra ? "" : "primero una letra";
+      }
+      if (escritos == 1 && tecla == '-')
+      {
+         return "";   // el guion también se puede escribir a mano, justo después de la letra
+      }
+      if (!esDigito)
+      {
+         return "solo dígitos";
+      }
+      if (digitos >= 3)
+      {
+         return "máximo 3 dígitos";
+      }
+      return "";
+   }
+
+   return "campo desconocido";   // no debería ocurrir: los cuatro campos se cubren arriba
+}
+
+// Cómo queda el campo con una tecla ya aceptada. No lee ni escribe nada: se prueba con doctest.
+std::string Teclado::aplicarTecla(int tecla, std::string texto, int campo)
+{
+   if (tecla == TECLA_RETROCESO)
+   {
+      if (texto.empty())
+      {
+         return texto;   // no hay nada que borrar (revisarTecla ya lo rechaza)
+      }
+      texto.erase(texto.size() - 1);   // quita el último carácter
+      // En el aula, si lo que queda termina en guion es porque se borró el primer dígito: el guion se va con él
+      if (campo == CAMPO_AULA && !texto.empty() && texto[texto.size() - 1] == '-')
+      {
+         texto.erase(texto.size() - 1);
+      }
+      return texto;
+   }
+   if (tecla == TECLA_ENTER)
+   {
+      return texto;   // Enter confirma: no cambia lo escrito
+   }
+   std::string caracter(1, static_cast<char>(tecla));
+   if (campo == CAMPO_AULA)
+   {
+      if (texto.empty())
+      {
+         return Validador::enMayusculas(caracter);   // la letra siempre queda en mayúscula: "a" -> "A"
+      }
+      if (texto.size() == 1 && caracter != "-")
+      {
+         return texto + "-" + caracter;   // primer dígito sin guion: el guion se escribe solo ("A" -> "A-1")
+      }
+   }
+   return texto + caracter;
+}
+
+// Lee un aula A-101, confirmada con Enter.
+std::string Teclado::leerAula(void)
+{
+   std::string escrito;
+   if (!leerCampo(CAMPO_AULA, 0, 0, escrito))
+   {
+      return "";   // se terminó la entrada
+   }
+   return escrito;
 }
 
 // Lee los dígitos de un número de 'cantidad' cifras (cédula: 10, NRC: 5).
@@ -200,16 +295,11 @@ bool Teclado::leerCampoConsola(int campo, int minimo, int maximo, std::string& e
          std::cout << std::endl;   // campo confirmado: se baja de línea y se entrega
          return true;
       }
-      if (tecla == TECLA_RETROCESO)
-      {
-         // "\b \b": retrocede una columna, tapa el carácter con un espacio y vuelve a retroceder
-         std::cout << "\b \b" << std::flush;
-         escrito.erase(escrito.size() - 1);
-         continue;
-      }
-      // Dígito, opción o s/n aceptado: se muestra y se agrega
-      escrito += static_cast<char>(tecla);
-      std::cout << static_cast<char>(tecla) << std::flush;
+      // Retroceso, dígito, letra, opción o s/n aceptado: se calcula cómo queda el campo y se actualiza la
+      // pantalla solo en lo que cambió (en el aula pueden ser dos caracteres: el guion y el dígito)
+      std::string nuevo = aplicarTecla(tecla, escrito, campo);
+      cambiarEscrito(escrito, nuevo);
+      escrito = nuevo;
    }
 }
 
@@ -232,7 +322,7 @@ bool Teclado::leerCampoLineas(int campo, int minimo, int maximo, std::string& es
          motivo = revisarTecla(static_cast<unsigned char>(linea[i]), escrito, campo, minimo, maximo);
          if (motivo.empty())
          {
-            escrito += linea[i];
+            escrito = aplicarTecla(static_cast<unsigned char>(linea[i]), escrito, campo);
          }
       }
       // El final de la línea es el Enter: confirma solo si el campo está completo
@@ -244,7 +334,7 @@ bool Teclado::leerCampoLineas(int campo, int minimo, int maximo, std::string& es
       {
          return true;
       }
-      std::cout << "Dato no válido (" << motivo << "). Escriba de nuevo: ";
+      std::cout << Pantalla::error("Dato no válido (" + motivo + ").") << " Escriba de nuevo: ";
    }
 }
 
@@ -279,28 +369,14 @@ int Teclado::leerTecla(void)
 #endif
 }
 
-// Columnas que ocupa un texto UTF-8: cada carácter empieza en un byte que no es de continuación (10xxxxxx).
-int Teclado::columnas(std::string texto)
-{
-   int total = 0;
-   for (std::size_t i = 0; i < texto.size(); i++)
-   {
-      // 0xC0 separa los dos bits altos; 0x80 (10xxxxxx) marca los bytes que continúan una letra con tilde
-      if ((static_cast<unsigned char>(texto[i]) & 0xC0) != 0x80)
-      {
-         total++;
-      }
-   }
-   return total;
-}
-
 // Reemplaza el motivo visible por otro (o por nada) sin mover lo escrito.
 void Teclado::cambiarMotivo(std::string anterior, std::string nuevo)
 {
-   // Cada motivo se muestra como "  (motivo)": dos espacios lo separan de lo escrito
-   std::string avisoNuevo = nuevo.empty() ? "" : "  (" + nuevo + ")";
-   int anchoAnterior = anterior.empty() ? 0 : columnas("  (" + anterior + ")");
-   int anchoNuevo = columnas(avisoNuevo);
+   // Cada motivo se muestra como "  (motivo)", en rojo: dos espacios lo separan de lo escrito.
+   // Pantalla::columnas no cuenta los códigos de color, así que el ancho es el que se ve
+   std::string avisoNuevo = nuevo.empty() ? "" : "  " + Pantalla::error("(" + nuevo + ")");
+   int anchoAnterior = anterior.empty() ? 0 : Pantalla::columnas("  (" + anterior + ")");
+   int anchoNuevo = Pantalla::columnas(avisoNuevo);
 
    // Se escribe el nuevo encima del anterior y, si el anterior era más largo, se tapa lo que sobra con espacios
    std::cout << avisoNuevo;
@@ -316,4 +392,22 @@ void Teclado::cambiarMotivo(std::string anterior, std::string nuevo)
       std::cout << '\b';
    }
    std::cout << std::flush;
+}
+
+// Actualiza lo escrito en pantalla sin tocar el resto de la línea.
+void Teclado::cambiarEscrito(std::string anterior, std::string nuevo)
+{
+   // Parte común del principio: esa no se toca
+   std::size_t comun = 0;
+   while (comun < anterior.size() && comun < nuevo.size() && anterior[comun] == nuevo[comun])
+   {
+      comun++;
+   }
+   // "\b \b": retrocede una columna, tapa el carácter con un espacio y vuelve a retroceder
+   for (std::size_t i = comun; i < anterior.size(); i++)
+   {
+      std::cout << "\b \b";
+   }
+   // Lo que le falta al nuevo se escribe a continuación
+   std::cout << nuevo.substr(comun) << std::flush;
 }

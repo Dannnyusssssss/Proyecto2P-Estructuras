@@ -36,20 +36,20 @@ private:
 class DatosGrafo
 {
 public:
-   // Juan (1710) en A-101 y LAB3, Ana (0926) en LAB3 y B-201, Luis (0502) en B-201 y Rosa (0104) en
+   // Juan (1710) en A-101 y C-301, Ana (0926) en C-301 y B-201, Luis (0502) en B-201 y Rosa (0104) en
    // A-102. Los vértices se agregan en el orden en que los encontraría el sistema.
    static Grafo* crear(void)
    {
       Grafo* grafo = new Grafo();
-      std::string nombres[8] = {"1710034065", "A-101", "LAB3", "0926687856",
+      std::string nombres[8] = {"1710034065", "A-101", "C-301", "0926687856",
                                 "B-201", "0502341175", "0104553219", "A-102"};
       for (int i = 0; i < 8; i++)
       {
          grafo->agregarVertice(*(nombres + i));
       }
       grafo->agregarArista("1710034065", "A-101");
-      grafo->agregarArista("1710034065", "LAB3");
-      grafo->agregarArista("0926687856", "LAB3");
+      grafo->agregarArista("1710034065", "C-301");
+      grafo->agregarArista("0926687856", "C-301");
       grafo->agregarArista("0926687856", "B-201");
       grafo->agregarArista("0502341175", "B-201");
       grafo->agregarArista("0104553219", "A-102");
@@ -86,7 +86,7 @@ TEST_CASE("Grafo_agregarVertice_sinDuplicados")
 TEST_CASE("Grafo_indiceDeYGetNombre_casos")
 {
    Grafo* grafo = DatosGrafo::crear();
-   CHECK(grafo->indiceDe("LAB3") == 2);
+   CHECK(grafo->indiceDe("C-301") == 2);
    CHECK(grafo->indiceDe("B-999") == -1);
    CHECK(grafo->getNombre(0) == "1710034065");
    CHECK(grafo->getNombre(7) == "A-102");
@@ -126,33 +126,33 @@ TEST_CASE("Grafo_agregarArista_rechazos")
    delete grafo;
 }
 
-// Verifica la anchura desde LAB3: primero sus dos profesores, después las otras aulas de ellos y al
+// Verifica la anchura desde C-301: primero sus dos profesores, después las otras aulas de ellos y al
 // final Luis. Rosa y A-102 no aparecen porque están en otro grupo.
 TEST_CASE("Grafo_bfs_porNiveles")
 {
    Grafo* grafo = DatosGrafo::crear();
-   CHECK(grafo->bfs("LAB3") == "LAB3, 1710034065, 0926687856, A-101, B-201, 0502341175");
+   CHECK(grafo->bfs("C-301") == "C-301, 1710034065, 0926687856, A-101, B-201, 0502341175");
    CHECK(grafo->bfs("B-999") == "");
    delete grafo;
 }
 
-// Verifica la profundidad desde LAB3: agota el lado de Juan (A-101) antes de pasar al de Ana.
+// Verifica la profundidad desde C-301: agota el lado de Juan (A-101) antes de pasar al de Ana.
 TEST_CASE("Grafo_dfs_profundidad")
 {
    Grafo* grafo = DatosGrafo::crear();
-   CHECK(grafo->dfs("LAB3") == "LAB3, 1710034065, A-101, 0926687856, B-201, 0502341175");
+   CHECK(grafo->dfs("C-301") == "C-301, 1710034065, A-101, 0926687856, B-201, 0502341175");
    CHECK(grafo->dfs("B-999") == "");
    delete grafo;
 }
 
-// Verifica el camino de Juan a Luis (pasa por LAB3, Ana y B-201), el de un vértice a sí mismo, la
+// Verifica el camino de Juan a Luis (pasa por C-301, Ana y B-201), el de un vértice a sí mismo, la
 // falta de camino hacia otro grupo y los vértices inexistentes.
 TEST_CASE("Grafo_camino_casos")
 {
    Grafo* grafo = DatosGrafo::crear();
    CHECK(grafo->camino("1710034065", "0502341175")
-         == "1710034065 -> LAB3 -> 0926687856 -> B-201 -> 0502341175");
-   CHECK(grafo->camino("LAB3", "LAB3") == "LAB3");
+         == "1710034065 -> C-301 -> 0926687856 -> B-201 -> 0502341175");
+   CHECK(grafo->camino("C-301", "C-301") == "C-301");
    CHECK(grafo->camino("1710034065", "A-102") == "");
    CHECK(grafo->camino("1710034065", "B-999") == "");
    CHECK(grafo->camino("B-999", "1710034065") == "");
@@ -165,7 +165,7 @@ TEST_CASE("Grafo_contarGrupos_conAislado")
 {
    Grafo* grafo = DatosGrafo::crear();
    CHECK(grafo->contarGrupos() == 2);
-   grafo->agregarVertice("C-301");
+   grafo->agregarVertice("E-500");
    CHECK(grafo->contarGrupos() == 3);
    delete grafo;
 }
@@ -177,14 +177,14 @@ TEST_CASE("Grafo_crecer_conservaTodo")
    Grafo* grafo = DatosGrafo::crear();
    for (int i = 0; i < 12; i++)
    {
-      CHECK(grafo->agregarVertice("C-" + std::to_string(i)) == 8 + i);
+      CHECK(grafo->agregarVertice("D-" + std::to_string(100 + i)) == 8 + i);
    }
    CHECK(grafo->getCantidad() == 20);
-   CHECK(grafo->bfs("LAB3") == "LAB3, 1710034065, 0926687856, A-101, B-201, 0502341175");
+   CHECK(grafo->bfs("C-301") == "C-301, 1710034065, 0926687856, A-101, B-201, 0502341175");
    CHECK(grafo->getNombre(7) == "A-102");
-   CHECK_FALSE(grafo->existeArista("C-11", "LAB3"));
-   CHECK(grafo->agregarArista("C-11", "LAB3"));
-   CHECK(grafo->existeArista("LAB3", "C-11"));
+   CHECK_FALSE(grafo->existeArista("D-111", "C-301"));
+   CHECK(grafo->agregarArista("D-111", "C-301"));
+   CHECK(grafo->existeArista("C-301", "D-111"));
    delete grafo;
 }
 
@@ -201,8 +201,8 @@ TEST_CASE("Grafo_mostrarMatriz_formato")
       vacio = captura.texto();
    }
    grafo->agregarVertice("1710034065");
-   grafo->agregarVertice("LAB3");
-   grafo->agregarArista("1710034065", "LAB3");
+   grafo->agregarVertice("C-301");
+   grafo->agregarArista("1710034065", "C-301");
    {
       CapturaSalidaGrafo captura;
       grafo->mostrarMatriz();
@@ -211,7 +211,7 @@ TEST_CASE("Grafo_mostrarMatriz_formato")
    CHECK(vacio == "(grafo vacío)\n");
    CHECK(impreso == "                 0   1\n"
                     "  0 1710034065   0   1\n"
-                    "  1 LAB3         1   0\n");
+                    "  1 C-301        1   0\n");
    delete grafo;
 }
 
@@ -229,10 +229,10 @@ TEST_CASE("Grafo_imprimir_ramasUnicodeYAscii")
    }
    grafo->agregarVertice("1710034065");
    grafo->agregarVertice("A-101");
-   grafo->agregarVertice("LAB3");
+   grafo->agregarVertice("C-301");
    grafo->agregarVertice("0926687856");
    grafo->agregarArista("1710034065", "A-101");
-   grafo->agregarArista("1710034065", "LAB3");
+   grafo->agregarArista("1710034065", "C-301");
    {
       CapturaSalidaGrafo captura;
       grafo->imprimir();
@@ -244,13 +244,13 @@ TEST_CASE("Grafo_imprimir_ramasUnicodeYAscii")
       ascii = captura.texto();
    }
    CHECK(vacio == "(grafo vacío)\n");
-   CHECK(unicode == "1710034065\n├── A-101\n└── LAB3\n"
+   CHECK(unicode == "1710034065\n├── A-101\n└── C-301\n"
                     "A-101\n└── 1710034065\n"
-                    "LAB3\n└── 1710034065\n"
+                    "C-301\n└── 1710034065\n"
                     "0926687856\n    (sin conexiones)\n");
-   CHECK(ascii == "1710034065\n|-- A-101\n`-- LAB3\n"
+   CHECK(ascii == "1710034065\n|-- A-101\n`-- C-301\n"
                   "A-101\n`-- 1710034065\n"
-                  "LAB3\n`-- 1710034065\n"
+                  "C-301\n`-- 1710034065\n"
                   "0926687856\n    (sin conexiones)\n");
    delete grafo;
 }
@@ -282,31 +282,31 @@ TEST_CASE("Grafo_obtenerNombres_ordenDeIndices")
    Grafo* grafo = new Grafo();
    grafo->agregarVertice("1710034065");
    grafo->agregarVertice("A-101");
-   grafo->agregarVertice("LAB3");
+   grafo->agregarVertice("C-301");
    std::string* nombres = new std::string[3];
    grafo->obtenerNombres(nombres);
    CHECK(*(nombres + 0) == "1710034065");
    CHECK(*(nombres + 1) == "A-101");
-   CHECK(*(nombres + 2) == "LAB3");
+   CHECK(*(nombres + 2) == "C-301");
    delete[] nombres;
    delete grafo;
 }
 
 // Verifica que cada arista se cuente y se copie una sola vez aunque la matriz la marque en las dos
 // casillas simétricas, con el índice menor como origen, y que un vértice aislado no agregue aristas.
-// Aristas: 1710–A-101 (0,1), 1710–LAB3 (0,2), 0926–LAB3 (3,2) que sale como (2,3). 0104 queda aislado.
+// Aristas: 1710–A-101 (0,1), 1710–C-301 (0,2), 0926–C-301 (3,2) que sale como (2,3). 0104 queda aislado.
 TEST_CASE("Grafo_contarYObtenerAristas_unaVezCadaUna")
 {
    Grafo* grafo = new Grafo();
    grafo->agregarVertice("1710034065");
    grafo->agregarVertice("A-101");
-   grafo->agregarVertice("LAB3");
+   grafo->agregarVertice("C-301");
    grafo->agregarVertice("0926687856");
    grafo->agregarVertice("0104553219");
    grafo->agregarArista("1710034065", "A-101");
-   grafo->agregarArista("1710034065", "LAB3");
-   grafo->agregarArista("0926687856", "LAB3");
-   grafo->agregarArista("LAB3", "0926687856");   // repetida al revés: no crea otra arista
+   grafo->agregarArista("1710034065", "C-301");
+   grafo->agregarArista("0926687856", "C-301");
+   grafo->agregarArista("C-301", "0926687856");   // repetida al revés: no crea otra arista
 
    int total = grafo->contarAristas();
    REQUIRE(total == 3);
@@ -334,7 +334,7 @@ TEST_CASE("Grafo_contarYObtenerAristas_unaVezCadaUna")
 TEST_CASE("Grafo_obtenerGrupos_numeraPorOrden")
 {
    Grafo* grafo = DatosGrafo::crear();
-   grafo->agregarVertice("C-301");
+   grafo->agregarVertice("E-500");
    int grupos[9];
    grafo->obtenerGrupos(grupos);
    bool primerGrupo = true;
@@ -359,9 +359,9 @@ TEST_CASE("Grafo_obtenerGrupos_vacio")
    delete grafo;
 }
 
-// Verifica obtenerNiveles desde LAB3 (índice 2): LAB3 nivel 0; Juan y Ana nivel 1; A-101 y B-201 nivel 2;
+// Verifica obtenerNiveles desde C-301 (índice 2): C-301 nivel 0; Juan y Ana nivel 1; A-101 y B-201 nivel 2;
 // Luis nivel 3; Rosa y A-102 no se alcanzan (-1). Son los niveles que pintaría la ventana.
-TEST_CASE("Grafo_obtenerNiveles_desdeLab3")
+TEST_CASE("Grafo_obtenerNiveles_desdeC301")
 {
    Grafo* grafo = DatosGrafo::crear();
    int niveles[8];
@@ -388,7 +388,7 @@ TEST_CASE("Grafo_obtenerNiveles_origenInvalidoYAislado")
    CHECK(*(niveles + 7) == -1);
    grafo->obtenerNiveles(8, niveles);
    CHECK(*(niveles + 2) == -1);
-   grafo->agregarVertice("C-301");
+   grafo->agregarVertice("E-500");
    grafo->obtenerNiveles(8, niveles);
    CHECK(*(niveles + 8) == 0);
    CHECK(*(niveles + 0) == -1);

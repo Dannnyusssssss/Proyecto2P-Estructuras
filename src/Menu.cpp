@@ -7,16 +7,19 @@
 
 // Archivo: Menu.cpp
 // Contiene la implementación de la clase Menu.
-// Los nombres, el aula y los vértices del grafo se leen por líneas completas con std::getline y se validan al
-// presionar Enter. La cédula, el NRC, las opciones y las respuestas s/n se leen con Teclado, que no deja
-// escribir teclas inválidas (decisión 63).
+// Los nombres y los vértices del grafo se leen por líneas completas con std::getline y se validan al
+// presionar Enter. La cédula, el NRC, el aula, las opciones y las respuestas s/n se leen con Teclado, que no
+// deja escribir teclas inválidas (decisión 63).
+// Los colores los pone Pantalla: verde para lo que salió bien y rojo para rechazos y errores (decisión 64).
 // La fecha y la hora de cada registro no se escriben: salen del reloj de la PC (decisión 46).
+// Las pantallas siguen el estilo A (decisión 64): Pantalla arma los textos y este archivo decide el flujo.
 
 #include "SistemaAsistencia.h"
 #include "Menu.h"
 #include "Validador.h"
 #include "Feriados.h"
 #include "Teclado.h"
+#include "Pantalla.h"
 #include <iostream>
 #include <sstream>
 #include <iomanip>
@@ -60,7 +63,7 @@ Menu::~Menu()
 // Return:     void
 ////////////////////////////////////////////////////////////////////////
 
-// Bucle del menú principal: se repite hasta elegir 0 o hasta que se termine la entrada.
+// Bucle de la pantalla de inicio (decisión 64): se repite hasta elegir 0 o hasta que se termine la entrada.
 void Menu::iniciar(void)
 {
    // Solo se compila en Windows: en otros sistemas el comando chcp no existe
@@ -70,6 +73,10 @@ void Menu::iniciar(void)
    // "> nul" oculta el mensaje "Página de códigos activa: 65001".
    system("chcp 65001 > nul");
 #endif
+
+   // Decisión 64: colores de la consola (secuencias ANSI). Pantalla los enciende solo si la salida es una
+   // consola; con la entrada y la salida redirigidas a archivos, el texto sale sin códigos de color
+   Pantalla::activarColores();
 
    // Decisiones 52 y 54: la ventana lee la tarjeta gráfica una sola vez y con ella elige el modo de dibujo;
    // el menú solo muestra el resultado
@@ -81,17 +88,18 @@ void Menu::iniciar(void)
    // ArchivoRegistros las repite con los métodos del sistema y muestra los avisos y el resumen
    registros->cargar(sistema);
 
+   // Opciones de la pantalla de inicio (decisión 64). Son textos de la interfaz, no datos del sistema
+   std::string nombres[3] = {"Administración", "Registro de asistencia", "Consultas avanzadas"};
    while (true)
    {
-      std::cout << std::endl;
-      std::cout << "=== SISTEMA DE ASISTENCIA DOCENTE ===" << std::endl;
-      std::cout << "1. Administrador" << std::endl;
-      std::cout << "2. Profesor" << std::endl;
-      std::cout << "3. Búsquedas y consultas" << std::endl;   // ampliación del segundo parcial
-      std::cout << "0. Salir" << std::endl;
-      std::cout << "Opción: ";
+      // Línea de estado: se calcula del sistema cada vez que se muestra la pantalla (nada quemado)
+      std::string estado = Pantalla::contar(sistema->getCantidadProfesores(), "profesor", "profesores") + " · " +
+                           Pantalla::contar(sistema->getCantidadClases(), "clase", "clases") + " · " +
+                           Pantalla::contar(sistema->getCantidadAsistencias(), "asistencia", "asistencias");
+      std::cout << std::endl
+                << Pantalla::menu(textoFechaHora(), "INICIO", estado, nombres, 3, "Salir");
 
-      // Decisión 63: solo se puede presionar una tecla del 0 al 3; se toma sin Enter.
+      // Decisión 63: solo se puede escribir una tecla del 0 al 3 y Enter la confirma.
       // -1 significa que se terminó la entrada (fin de archivo o Ctrl+C): no hay nada más que leer
       int opcion = Teclado::leerOpcion(0, 3);
       if (opcion == -1)
@@ -124,22 +132,20 @@ void Menu::iniciar(void)
 // Return:     void
 ////////////////////////////////////////////////////////////////////////
 
-// Bucle del menú de administrador: se repite hasta elegir 0 (volver).
+// Bucle de la pantalla de administración (decisión 64): se repite hasta elegir 0 (volver).
 void Menu::menuAdministrador(void)
 {
+   std::string nombres[5] = {"Registrar profesor", "Ver profesores y sus clases", "Asignar clase",
+                             "Ver todas las asistencias", "Ver asistencias de un profesor"};
    while (true)
    {
-      std::cout << std::endl;
-      std::cout << "--- ADMINISTRADOR ---" << std::endl;
-      std::cout << "1. Registrar profesor" << std::endl;
-      std::cout << "2. Asignar franja a un profesor" << std::endl;
-      std::cout << "3. Ver todas las asistencias" << std::endl;
-      std::cout << "4. Ver asistencias de un profesor" << std::endl;
-      std::cout << "5. Ver profesores" << std::endl;
-      std::cout << "0. Volver" << std::endl;
-      std::cout << "Opción: ";
+      // Línea de estado: profesores y clases del sistema en este momento
+      std::string estado = Pantalla::contar(sistema->getCantidadProfesores(), "profesor", "profesores") + " · " +
+                           Pantalla::contar(sistema->getCantidadClases(), "clase", "clases");
+      std::cout << std::endl
+                << Pantalla::menu(textoFechaHora(), "ADMINISTRACIÓN", estado, nombres, 5, "Volver");
 
-      // Decisión 63: una tecla del 0 al 5, sin Enter
+      // Decisión 63: una tecla del 0 al 5, confirmada con Enter
       int opcion = Teclado::leerOpcion(0, 5);
       if (opcion == -1)
       {
@@ -153,6 +159,7 @@ void Menu::menuAdministrador(void)
       else if (opcion == 1)
       {
          // --- Registrar profesor ---
+         std::cout << std::endl << Pantalla::titulo("Registrar profesor");
          std::string cedula = leerCedula();   // ya validada con el algoritmo de módulo 10
          if (cedula.empty())
          {
@@ -160,10 +167,10 @@ void Menu::menuAdministrador(void)
          }
 
          // Decisión 62: la cédula repetida se revisa apenas se escribe, antes de pedir el nombre y el apellido.
-         // Si ya existe, se avisa y se vuelve al menú de administrador sin pedir nada más
+         // Si ya existe, se avisa y se vuelve al menú de administración sin pedir nada más
          if (sistema->existeProfesor(cedula))
          {
-            std::cout << "Ya existe un profesor con esa cédula." << std::endl;
+            std::cout << Pantalla::mensaje("No se puede registrar el profesor.", "Ya existe un profesor con esa cédula.");
             continue;   // todavía no se creó ningún Profesor, así que no hay nada que liberar
          }
 
@@ -171,7 +178,7 @@ void Menu::menuAdministrador(void)
          std::string nombre;
          while (true)
          {
-            std::cout << "Nombre: ";
+            std::cout << Pantalla::pregunta("Nombre");
             if (!std::getline(std::cin, nombre))
             {
                return;
@@ -180,14 +187,14 @@ void Menu::menuAdministrador(void)
             {
                break;
             }
-            std::cout << "Nombre inválido: use solo letras, separando las palabras con un espacio." << std::endl;
+            std::cout << Pantalla::error("Nombre inválido: use solo letras, separando las palabras con un espacio.") << std::endl;
          }
 
          // Apellido: mismas reglas que el nombre
          std::string apellido;
          while (true)
          {
-            std::cout << "Apellido: ";
+            std::cout << Pantalla::pregunta("Apellido");
             if (!std::getline(std::cin, apellido))
             {
                return;
@@ -196,7 +203,7 @@ void Menu::menuAdministrador(void)
             {
                break;
             }
-            std::cout << "Apellido inválido: use solo letras, separando las palabras con un espacio." << std::endl;
+            std::cout << Pantalla::error("Apellido inválido: use solo letras, separando las palabras con un espacio.") << std::endl;
          }
 
          // Los datos ya se validaron y la cédula no estaba repetida al leerla; agregarProfesor lo
@@ -204,23 +211,34 @@ void Menu::menuAdministrador(void)
          Profesor* profesor = new Profesor(cedula, nombre, apellido);
          if (sistema->agregarProfesor(profesor))
          {
-            std::cout << "Profesor registrado correctamente." << std::endl;   // el sistema es su dueño
+            std::cout << Pantalla::exito("Profesor registrado: " + nombre + " " + apellido + " (" + cedula + ").") << std::endl;
             // Solo las operaciones exitosas se guardan en registros.txt (decisiones 42 y 55)
             if (!registros->guardarProfesor(cedula, nombre, apellido))
             {
                // No se pudo escribir (archivo bloqueado, disco lleno o número máximo): el sistema ya la tiene en memoria
-               std::cout << "Aviso: no se pudo guardar en registros.txt; la operación queda solo en memoria." << std::endl;
+               std::cout << Pantalla::error("Aviso: no se pudo guardar en registros.txt; la operación queda solo en memoria.")
+                         << std::endl;
             }
          }
          else
          {
-            std::cout << "No se pudo registrar: ya existe un profesor con esa cédula." << std::endl;
+            std::cout << Pantalla::mensaje("No se puede registrar el profesor.", "Ya existe un profesor con esa cédula.");
             delete profesor;   // rechazado: el menú sigue siendo su dueño y lo libera (decisión 4)
          }
       }
       else if (opcion == 2)
       {
-         // --- Asignar franja (decisión 12: se elige una de las 7 franjas predefinidas) ---
+         // --- Ver profesores (con sus franjas) ---
+         std::cout << std::endl
+                   << Pantalla::titulo("Profesores registrados y sus clases (" +
+                                       Pantalla::contar(sistema->getCantidadProfesores(), "profesor", "profesores") +
+                                       ")");
+         sistema->mostrarProfesores();
+      }
+      else if (opcion == 3)
+      {
+         // --- Asignar clase (decisión 12: se elige una de las 7 franjas predefinidas) ---
+         std::cout << std::endl << Pantalla::titulo("Asignar clase: franja, aula y NRC");
          std::string cedula = leerCedula();
          if (cedula.empty())
          {
@@ -231,25 +249,15 @@ void Menu::menuAdministrador(void)
          // esté registrado. Si no lo está, no tiene sentido pedir la franja ni el aula
          if (!sistema->existeProfesor(cedula))
          {
-            // Mensaje específico, igual al del menú de profesor (decisión 28)
-            std::cout << "El profesor no está registrado." << std::endl;
-            // continue repite el bucle del menú de administrador (return volvería al principal).
+            // Mismo motivo que en el registro de asistencia (decisión 28)
+            std::cout << Pantalla::mensaje("No se puede asignar la clase.", "El profesor no está registrado.");
+            // continue repite el bucle del menú de administración (return volvería al inicio).
             // Todavía no se creó ninguna FranjaHoraria ni Hora*, así que no hay nada que liberar
             continue;
          }
 
-         // Lista numerada de las 7 franjas: la franja n empieza a las 7 + 2*(n-1) horas
-         std::cout << "Franjas disponibles:" << std::endl;
-         for (int n = 1; n <= 7; n++)
-         {
-            int inicio = 7 + 2 * (n - 1);
-            std::cout << n << ". " << std::setw(2) << std::setfill('0') << inicio << ":00 - "
-                      << std::setw(2) << std::setfill('0') << (inicio + 2) << ":00" << std::endl;
-         }
-
-         // Número de franja (decisión 63): una tecla del 1 al 7, sin Enter
-         std::cout << "Número de franja (1-7): ";
-         int numero = Teclado::leerOpcion(1, 7);
+         // Número de franja (decisiones 12 y 63): lista de las 7 franjas y una tecla del 1 al 7
+         int numero = elegirFranja();
          if (numero == -1)
          {
             return;   // se terminó la entrada
@@ -259,35 +267,32 @@ void Menu::menuAdministrador(void)
          int horaInicio = 7 + 2 * (numero - 1);
          std::ostringstream inicio;   // la misma hora como texto HH:MM ("07:00"), para consultar y guardar
          inicio << std::setw(2) << std::setfill('0') << horaInicio << ":00";
+         std::ostringstream horario;  // "07:00 - 09:00", para los mensajes
+         horario << inicio.str() << " - " << std::setw(2) << std::setfill('0') << (horaInicio + 2) << ":00";
 
          // Decisión 62: apenas se elige la franja se revisa que el profesor no la tenga ya,
-         // antes de pedir el aula. Si la tiene, se avisa y se vuelve al menú de administrador
+         // antes de pedir el aula. Si la tiene, se avisa y se vuelve al menú de administración
          if (sistema->tieneFranja(cedula, inicio.str()))
          {
-            std::cout << "El profesor ya tiene la franja " << inicio.str() << " - "
-                      << std::setw(2) << std::setfill('0') << (horaInicio + 2) << ":00." << std::endl;
+            std::cout << Pantalla::mensaje("No se puede asignar la clase.",
+                                           "El profesor ya tiene la franja " + horario.str() + ".");
             continue;   // todavía no se creó ninguna FranjaHoraria ni Hora*
          }
 
-         // Aula: letras o dígitos, con guiones entre ellos
-         std::string aula;
-         while (true)
+         // Aula (paso 42): una letra, un guion y 3 dígitos. Teclado pasa la letra a mayúscula, escribe el guion
+         // solo y no confirma hasta tener los 3 dígitos, así que el aula llega completa y en mayúsculas
+         std::cout << Pantalla::pregunta("Aula (ej. A-101)");
+         std::string aula = Teclado::leerAula();
+         if (aula.empty())
          {
-            std::cout << "Aula (ej. A-101): ";
-            if (!std::getline(std::cin, aula))
-            {
-               return;
-            }
-            if (Validador::validarAula(aula))
-            {
-               break;
-            }
-            std::cout << "Aula inválida: use letras o números, con guiones solo entre ellos." << std::endl;
+            return;   // se terminó la entrada
          }
-
-         // Paso 38b: el aula se usa en mayúsculas desde aquí (mensajes, franja y registros.txt),
-         // igual que la guarda el sistema: "a-101" se muestra como "A-101"
-         aula = Validador::enMayusculas(aula);
+         // Protección: con Teclado siempre pasa, pero el formato lo decide Validador (regla 9)
+         if (!Validador::validarAula(aula))
+         {
+            std::cout << Pantalla::error("Aula inválida: una letra, un guion y 3 dígitos (ej. A-101).") << std::endl;
+            continue;   // todavía no se creó ninguna FranjaHoraria ni Hora*
+         }
 
          // Decisión 62: apenas se escribe el aula se revisa que no esté ocupada en esa franja
          // (sin distinguir mayúsculas, decisión 25). Como el profesor no tiene esa franja (se revisó
@@ -295,15 +300,16 @@ void Menu::menuAdministrador(void)
          std::string ocupante;   // aulaOcupada deja aquí la cédula de quien la tiene
          if (sistema->aulaOcupada(aula, inicio.str(), ocupante))
          {
-            std::cout << "El aula " << aula << " ya está ocupada a las " << inicio.str()
-                      << " por el profesor " << ocupante << "." << std::endl;
+            std::cout << Pantalla::mensaje("No se puede asignar la clase.",
+                                           "El aula " + aula + " ya está ocupada a las " + inicio.str() +
+                                           " por el profesor " + ocupante + ".");
             continue;   // todavía no se creó ninguna FranjaHoraria ni Hora*
          }
 
          // NRC (decisión 59): obligatorio en el menú, 5 dígitos. Decisión 63: Teclado solo deja escribir dígitos,
          // no más de 5, y Enter no confirma hasta tenerlos todos, así que no puede quedar vacío ni incompleto.
          // Vacío solo se acepta al cargar líneas antiguas de registros.txt
-         std::cout << "NRC (5 dígitos): ";
+         std::cout << Pantalla::pregunta("NRC (5 dígitos)");
          std::string nrc = Teclado::leerDigitos(5);
          if (nrc.empty())
          {
@@ -312,7 +318,7 @@ void Menu::menuAdministrador(void)
          // Protección: con Teclado siempre pasa, pero el formato lo decide Validador (regla 9)
          if (!Validador::validarNRC(nrc))
          {
-            std::cout << "NRC inválido: escriba exactamente 5 dígitos." << std::endl;
+            std::cout << Pantalla::error("NRC inválido: escriba exactamente 5 dígitos.") << std::endl;
             continue;
          }
 
@@ -321,7 +327,8 @@ void Menu::menuAdministrador(void)
          std::string duenoNrc;   // nrcAsignado deja aquí la cédula de quien ya usa ese NRC
          if (sistema->nrcAsignado(nrc, duenoNrc) && duenoNrc != cedula)
          {
-            std::cout << "El NRC " << nrc << " ya pertenece al profesor " << duenoNrc << "." << std::endl;
+            std::cout << Pantalla::mensaje("No se puede asignar la clase.",
+                                           "El NRC " + nrc + " ya pertenece al profesor " + duenoNrc + ".");
             continue;   // todavía no se creó ninguna FranjaHoraria ni Hora*
          }
 
@@ -330,43 +337,48 @@ void Menu::menuAdministrador(void)
                                                    aula, cedula, nrc);
          if (sistema->agregarFranja(cedula, franja))
          {
-            std::cout << "Franja asignada correctamente." << std::endl;   // el profesor es su dueño
-            // Se guarda la hora de inicio del bloque con dos dígitos ("07:00") y el aula tal como se escribió.
+            std::cout << Pantalla::exito("Clase asignada: " + horario.str() + " · Aula " + aula + " · NRC " + nrc + ".")
+                      << std::endl;   // el profesor es el dueño de la franja
+            // Se guarda la hora de inicio del bloque con dos dígitos ("07:00") y el aula en mayúsculas.
             // No se usa la variable franja: ahora es del profesor y solo hacen falta estos datos
             if (!registros->guardarClase(sistema, cedula, inicio.str(), aula, nrc))
             {
                // No se pudo escribir (archivo bloqueado, disco lleno o número máximo): el sistema ya la tiene en memoria
-               std::cout << "Aviso: no se pudo guardar en registros.txt; la operación queda solo en memoria." << std::endl;
+               std::cout << Pantalla::error("Aviso: no se pudo guardar en registros.txt; la operación queda solo en memoria.")
+                         << std::endl;
             }
          }
          else
          {
             // No debería ocurrir: el profesor, la franja repetida, el aula ocupada y el NRC ya se revisaron al
             // leer cada dato (decisión 62). agregarFranja repite todas las reglas por dentro como protección
-            std::cout << "No se pudo asignar: verifique que el profesor no tenga ya esa franja "
-                         "y que el aula no esté ocupada en ese horario por otro profesor." << std::endl;
+            std::cout << Pantalla::mensaje("No se puede asignar la clase.",
+                                           "Verifique que el profesor no tenga ya esa franja y que el aula no esté "
+                                           "ocupada en ese horario por otro profesor.");
             delete franja;   // rechazada: el menú la libera, junto con sus dos horas (decisión 4)
          }
       }
-      else if (opcion == 3)
-      {
-         // --- Ver todas las asistencias ---
-         sistema->mostrarAsistencias();
-      }
       else if (opcion == 4)
       {
+         // --- Ver todas las asistencias (ordenadas con Shellsort, decisión 61) ---
+         std::cout << std::endl
+                   << Pantalla::titulo("Todas las asistencias, por fecha y hora de inicio (" +
+                                       Pantalla::contar(sistema->getCantidadAsistencias(), "asistencia",
+                                                        "asistencias") + ")");
+         sistema->mostrarAsistencias();
+      }
+      else   // opcion == 5: Teclado no deja elegir nada fuera del 0 al 5
+      {
          // --- Ver asistencias de un profesor ---
+         std::cout << std::endl << Pantalla::titulo("Asistencias de un profesor");
          std::string cedula = leerCedula();
          if (cedula.empty())
          {
             return;
          }
+         std::cout << std::endl
+                   << Pantalla::titulo("Asistencias del profesor " + cedula + ", por fecha y hora de inicio");
          sistema->mostrarAsistenciaProfesor(cedula);
-      }
-      else   // opcion == 5: Teclado no deja elegir nada fuera del 0 al 5
-      {
-         // --- Ver profesores (con sus franjas) ---
-         sistema->mostrarProfesores();
       }
    }
 }
@@ -377,12 +389,16 @@ void Menu::menuAdministrador(void)
 // Return:     void
 ////////////////////////////////////////////////////////////////////////
 
-// Menú de profesor (decisión 28): primero pide la cédula y comprueba que el profesor esté
-// registrado; si no lo está, vuelve al menú principal sin mostrar el submenú. Si lo está,
-// repite el submenú hasta elegir 0 (volver), usando esa cédula en todas las opciones.
+// Pantalla «Registro de asistencia» (decisiones 28 y 64): primero pide la cédula y comprueba que el profesor
+// esté registrado; si no lo está, vuelve al inicio sin mostrar las opciones. Si lo está, repite la pantalla
+// hasta elegir 0 (volver), usando esa cédula en todas las opciones.
 void Menu::menuProfesor(void)
 {
-   // La cédula se pide una sola vez, antes de mostrar el submenú.
+   // Encabezado antes de pedir la cédula, para que se vea en qué sección se está y cómo está el día
+   std::cout << std::endl
+             << Pantalla::encabezado(textoFechaHora(), "REGISTRO DE ASISTENCIA", estadoDelDia());
+
+   // La cédula se pide una sola vez, antes de mostrar las opciones.
    // leerCedula repite la petición hasta que el formato sea válido (Validador::validarCedula)
    std::string cedula = leerCedula();
    if (cedula.empty())
@@ -390,29 +406,27 @@ void Menu::menuProfesor(void)
       return;   // se terminó la entrada: no hay nada más que leer
    }
 
-   // Si la cédula es válida pero nadie la registró, no tiene sentido mostrar el submenú:
-   // se avisa y se vuelve al menú principal sin pedir nada más
+   // Si la cédula es válida pero nadie la registró, no tiene sentido mostrar las opciones:
+   // se avisa y se vuelve al inicio sin pedir nada más
    if (!sistema->existeProfesor(cedula))
    {
-      std::cout << "El profesor no está registrado." << std::endl;
+      std::cout << Pantalla::mensaje("No se puede entrar al registro de asistencia.", "El profesor no está registrado.");
       return;
    }
 
    // A partir de aquí la variable local cedula identifica al profesor mientras esté dentro
-   // del submenú: las opciones 1, 2 y 3 la usan sin volver a pedirla. Al elegir 0 se sale
+   // de la sección: las opciones 1, 2 y 3 la usan sin volver a pedirla. Al elegir 0 se sale
    // y la variable desaparece, así que la próxima vez se vuelve a pedir la cédula.
-   // No se guarda como atributo de Menu porque solo importa durante esta visita al submenú
+   // No se guarda como atributo de Menu porque solo importa durante esta visita
+   std::string nombres[3] = {"Marcar entrada", "Marcar salida", "Ver mis asistencias"};
    while (true)
    {
-      std::cout << std::endl;
-      std::cout << "--- PROFESOR ---" << std::endl;
-      std::cout << "1. Registrar entrada" << std::endl;
-      std::cout << "2. Registrar salida" << std::endl;
-      std::cout << "3. Ver mis asistencias" << std::endl;
-      std::cout << "0. Volver" << std::endl;
-      std::cout << "Opción: ";
+      // La sección lleva la cédula para que el profesor vea con qué cédula está marcando
+      std::cout << std::endl
+                << Pantalla::menu(textoFechaHora(), "REGISTRO DE ASISTENCIA · " + cedula, estadoDelDia(),
+                                  nombres, 3, "Volver");
 
-      // Decisión 63: una tecla del 0 al 3, sin Enter
+      // Decisión 63: una tecla del 0 al 3, confirmada con Enter
       int opcion = Teclado::leerOpcion(0, 3);
       if (opcion == -1)
       {
@@ -425,20 +439,23 @@ void Menu::menuProfesor(void)
       }
       else if (opcion == 1 || opcion == 2)
       {
-         // --- Registrar entrada (1) o salida (2): mismos datos, distinta regla ---
-         // La cédula ya se pidió y comprobó al entrar al submenú. La fecha y la hora no se piden:
+         // --- Marcar entrada (1) o salida (2): mismos datos, distinta regla ---
+         // La cédula ya se pidió y comprobó al entrar. La fecha y la hora no se piden:
          // salen del reloj de la PC, como en un sistema de asistencia real (decisión 46)
+         bool esEntrada = (opcion == 1);
          std::string fecha = obtenerFechaActual();   // fecha de hoy según el reloj de la PC
          Hora* hora = obtenerHoraActual();   // objeto nuevo: el menú es su dueño y lo libera al final
 
          // Se muestran antes de registrar, para que el profesor sepa con qué datos se evalúa su registro
-         std::cout << "Fecha: " << fecha << " · Hora: " << hora->toString() << std::endl;
+         std::cout << std::endl
+                   << Pantalla::titulo(std::string(esEntrada ? "Marcar entrada" : "Marcar salida") +
+                                       " · Fecha: " + fecha + " · Hora: " + hora->toString());
 
          // Primera barrera (decisión 50): se busca el motivo concreto por el que el registro no se podría
          // hacer, incluido el fin de semana. Si hay uno, se muestra y no se intenta registrar.
          // El sistema repite todas las reglas en registrarEntrada y registrarSalida como protección
-         bool esEntrada = (opcion == 1);
          std::string motivo = motivoRechazo(sistema, cedula, fecha, hora, esEntrada);
+         std::string rechazo = esEntrada ? "Entrada rechazada." : "Salida rechazada.";
 
          // Decisión 58: en un feriado nacional se muestra el aviso con su nombre, tal cual, y no se intenta
          // registrar. Si además es fin de semana, manda el aviso del fin de semana (va antes en el orden de
@@ -446,30 +463,34 @@ void Menu::menuProfesor(void)
          std::string feriado = Feriados::nombreFeriado(fecha);
          if (!feriado.empty() && !Validador::esFinDeSemana(fecha))
          {
-            std::cout << "Hoy es feriado nacional: " << feriado << ". No se puede registrar asistencia." << std::endl;
+            std::cout << Pantalla::mensaje(rechazo, "Hoy es feriado nacional: " + feriado +
+                                                    ". No se puede registrar asistencia.");
          }
          else if (!motivo.empty())
          {
-            std::cout << "Registro rechazado: " << motivo << std::endl;
+            // motivoRechazo arma el motivo para ir después de dos puntos (en minúscula); aquí va en su propia
+            // línea, así que la primera letra pasa a mayúscula
+            std::cout << Pantalla::mensaje(rechazo, Validador::enMayusculas(motivo.substr(0, 1)) + motivo.substr(1));
          }
          // El sistema solo consulta la hora (la asistencia guarda su propia copia)
          else if (esEntrada ? sistema->registrarEntrada(cedula, fecha, hora)
                             : sistema->registrarSalida(cedula, fecha, hora))
          {
-            std::cout << (esEntrada ? "Entrada" : "Salida") << " registrada: "
-                      << fecha << " a las " << hora->toString() << "." << std::endl;
+            std::cout << Pantalla::exito(std::string(esEntrada ? "Entrada" : "Salida") + " registrada: " + fecha +
+                                         " a las " + hora->toString() + ".") << std::endl;
             // Se guarda en registros.txt antes de liberar la hora (decisiones 42 y 55)
             if (!registros->guardarAsistencia(sistema, esEntrada, cedula, fecha, hora->toString()))
             {
                // No se pudo escribir (archivo bloqueado, disco lleno o número máximo): el sistema ya la tiene en memoria
-               std::cout << "Aviso: no se pudo guardar en registros.txt; la operación queda solo en memoria." << std::endl;
+               std::cout << Pantalla::error("Aviso: no se pudo guardar en registros.txt; la operación queda solo en memoria.")
+                         << std::endl;
             }
          }
          else
          {
             // No debería ocurrir: el menú y el sistema usan las mismas reglas. Se avisa igual para
             // no dejar al profesor creyendo que su registro quedó guardado
-            std::cout << "Registro rechazado por las reglas del sistema." << std::endl;
+            std::cout << Pantalla::mensaje(rechazo, "Lo impiden las reglas del sistema.");
          }
 
          delete hora;   // el menú creó la hora con obtenerHoraActual y ya no la necesita
@@ -477,23 +498,71 @@ void Menu::menuProfesor(void)
       else   // opcion == 3: Teclado no deja elegir nada fuera del 0 al 3
       {
          // --- Ver mis asistencias ---
-         // Usa la cédula guardada al entrar al submenú, sin volver a pedirla
+         // Usa la cédula guardada al entrar, sin volver a pedirla
+         std::cout << std::endl
+                   << Pantalla::titulo("Asistencias del profesor " + cedula + ", por fecha y hora de inicio");
          sistema->mostrarAsistenciaProfesor(cedula);
       }
    }
 }
 
 // Agregado en la ampliación (decisión 51; ajustado en la 54).
-// Pregunta una sola vez: Teclado solo deja presionar s o n (decisión 63).
+// Pregunta una sola vez: Teclado solo deja escribir s o n y Enter la confirma (decisión 63).
 bool Menu::preguntarVentana(void)
 {
 #ifdef _WIN32
-   std::cout << "¿Abrir en ventana? (s/n): ";
+   std::cout << Pantalla::pregunta("¿Abrir en ventana? (s/n)");
    // true para s o S; false para n o N y también si se terminó la entrada
    return Teclado::leerSiNo();
 #else
    return false;   // fuera de Windows no hay ventana: el dibujo queda solo en la consola
 #endif
+}
+
+// Agregado en el paso 42 (decisión 64).
+// Fecha y hora del reloj para la primera línea de cada pantalla: "2026-12-20 · 07:15".
+std::string Menu::textoFechaHora(void)
+{
+   Hora* hora = obtenerHoraActual();   // objeto nuevo: este método es su dueño
+   std::string texto = obtenerFechaActual() + " · " + hora->toString();
+   delete hora;
+   return texto;
+}
+
+// Agregado en el paso 42 (decisión 64).
+// Línea de estado de «Registro de asistencia»: qué tipo de día es hoy según el reloj. El fin de semana va
+// primero, igual que en el orden de causas de rechazo (decisiones 50 y 58).
+std::string Menu::estadoDelDia(void)
+{
+   std::string fecha = obtenerFechaActual();
+   if (Validador::esFinDeSemana(fecha))
+   {
+      return "Hoy: fin de semana";
+   }
+   std::string feriado = Feriados::nombreFeriado(fecha);
+   if (!feriado.empty())
+   {
+      return "Hoy: feriado (" + feriado + ")";
+   }
+   return "Hoy: día laborable";
+}
+
+// Agregado en el paso 42 (decisión 64).
+// Muestra las 7 franjas ("1  07:00 - 09:00") y lee el número con Teclado (1 a 7).
+// La franja n empieza a las 7 + 2*(n-1) horas (sección 1).
+int Menu::elegirFranja(void)
+{
+   std::cout << std::endl << Pantalla::titulo("Franjas horarias");
+   for (int n = 1; n <= 7; n++)
+   {
+      int inicio = 7 + 2 * (n - 1);
+      std::ostringstream horario;   // "07:00 - 09:00": setw y setfill ponen el cero a la izquierda
+      horario << std::setw(2) << std::setfill('0') << inicio << ":00 - "
+              << std::setw(2) << std::setfill('0') << (inicio + 2) << ":00";
+      std::cout << Pantalla::opcion(n, horario.str());
+   }
+   std::cout << Pantalla::separador() << Pantalla::pregunta("Franja (1-7)");
+   return Teclado::leerOpcion(1, 7);   // -1 si se terminó la entrada
 }
 
 // Agregado en el hito 20 (decisión 54).
@@ -657,26 +726,30 @@ std::string Menu::motivoRechazo(const SistemaAsistencia* sistema, std::string ce
    return motivo;
 }
 
-// Agregado en la ampliación (método privado).
-// Submenú «Búsquedas y consultas» (decisión 48): cada opción muestra una estructura de búsqueda del sistema.
-// Solo consulta al sistema; no crea ni libera objetos del dominio.
+// Agregado en la ampliación (método privado); pantallas del paso 42 (decisión 64).
+// Pantalla «Consultas avanzadas» (decisión 48): cada opción busca, ordena o relaciona los datos con una de las
+// estructuras del sistema. Solo consulta al sistema; no crea ni libera objetos del dominio.
 void Menu::menuEstructuras(void)
 {
+   std::string nombres[7] = {"Buscar profesor por cédula", "Cédulas en orden", "Comparar métodos de búsqueda",
+                             "Asistencias en orden", "Tabla de asistencias", "Ocupación de aulas",
+                             "Relación profesores, NRC y aulas"};
    while (true)
    {
-      std::cout << std::endl;
-      std::cout << "--- BÚSQUEDAS Y CONSULTAS ---" << std::endl;
-      std::cout << "1. Árbol binario: imprimir y recorridos" << std::endl;
-      std::cout << "2. Trie de cédulas y ordenamiento radix" << std::endl;
-      std::cout << "3. Buscar profesor: secuencial, binaria y árbol" << std::endl;
-      std::cout << "4. Hash abierto de asistencias" << std::endl;
-      std::cout << "5. Hash cerrado de aulas ocupadas" << std::endl;
-      std::cout << "6. Grafo profesores-NRC-aulas: matriz y búsquedas" << std::endl;
-      std::cout << "0. Volver" << std::endl;
-      std::cout << "Opción: ";
+      // Línea de estado: tamaño del árbol de profesores y ocupación del hash cerrado de aulas
+      int ocupadas = 0;
+      int capacidad = 0;
+      sistema->ocupacionAulas(ocupadas, capacidad);
+      std::string estado = "Árbol: " +
+                           Pantalla::contar(sistema->getArbolProfesores()->getTamanio(), "nodo", "nodos") +
+                           ", altura " + std::to_string(sistema->getArbolProfesores()->getAltura()) +
+                           " · Aulas: " + std::to_string(ocupadas) + " de " +
+                           Pantalla::contar(capacidad, "casilla", "casillas");
+      std::cout << std::endl
+                << Pantalla::menu(textoFechaHora(), "CONSULTAS AVANZADAS", estado, nombres, 7, "Volver");
 
-      // Decisión 63: una tecla del 0 al 6, sin Enter
-      int opcion = Teclado::leerOpcion(0, 6);
+      // Decisión 63: una tecla del 0 al 7, confirmada con Enter
+      int opcion = Teclado::leerOpcion(0, 7);
       if (opcion == -1)
       {
          return;   // se terminó la entrada
@@ -688,11 +761,27 @@ void Menu::menuEstructuras(void)
       }
       else if (opcion == 1)
       {
-         // --- Árbol binario: el sistema lo dibuja y muestra preorden, inorden y postorden ---
+         // --- Buscar profesor por cédula en el árbol binario, y sus recorridos ---
+         std::cout << std::endl << Pantalla::titulo("Buscar profesor por cédula en el árbol binario de búsqueda");
+         if (sistema->getArbolProfesores()->estaVacio())
+         {
+            std::cout << "No hay profesores registrados." << std::endl;
+            continue;   // sin árbol no hay nada que buscar ni dibujar
+         }
+         std::string cedula = leerCedula();   // validada con el algoritmo de módulo 10
+         if (cedula.empty())
+         {
+            return;   // se terminó la entrada
+         }
+         int comparaciones = 0;
+         bool encontrado = sistema->buscarEnArbol(cedula, comparaciones);
+         std::cout << "Cédula " << cedula << ": " << (encontrado ? "registrada" : "no registrada") << " ("
+                   << Pantalla::contar(comparaciones, "comparación", "comparaciones") << " en el árbol)."
+                   << std::endl << std::endl;
+         // El sistema dibuja el árbol y muestra preorden, inorden y postorden.
          // Las ramas son Unicode en modo avanzado y ASCII en modo básico (decisión 52)
          sistema->mostrarArbol(ventana->getModoAvanzado());
-         // La ventana solo se ofrece si hay algo que dibujar
-         if (!sistema->getArbolProfesores()->estaVacio() && preguntarVentana())
+         if (preguntarVentana())
          {
             abrirArbolEnVentana();
          }
@@ -700,12 +789,14 @@ void Menu::menuEstructuras(void)
       else if (opcion == 2)
       {
          // --- Trie: el sistema lo dibuja y muestra las cédulas ordenadas con radix ---
+         std::cout << std::endl << Pantalla::titulo("Cédulas en orden con el trie (ordenamiento radix)");
          sistema->mostrarTrie(ventana->getModoAvanzado());
       }
       else if (opcion == 3)
       {
          // --- Comparar búsquedas: la misma cédula con las tres técnicas ---
-         std::string cedula = leerCedula();   // validada con el algoritmo de módulo 10
+         std::cout << std::endl << Pantalla::titulo("Comparar métodos de búsqueda");
+         std::string cedula = leerCedula();
          if (cedula.empty())
          {
             return;   // se terminó la entrada
@@ -720,54 +811,64 @@ void Menu::menuEstructuras(void)
          bool porArbol = sistema->buscarEnArbol(cedula, compArbol);
 
          // Las tres deben coincidir en si la encontraron; lo que cambia es el número de comparaciones
-         std::cout << "Secuencial: " << (porSecuencial ? "encontrado" : "no encontrado")
-                   << " (" << compSecuencial << " comparaciones) | "
-                   << "Binaria: " << (porBinaria ? "encontrado" : "no encontrado")
-                   << " (" << compBinaria << " comparaciones) | "
-                   << "Árbol: " << (porArbol ? "encontrado" : "no encontrado")
-                   << " (" << compArbol << " comparaciones)" << std::endl;
+         std::cout << std::endl
+                   << Pantalla::titulo("Búsqueda de la cédula " + cedula + ": comparaciones de cada método");
+         std::cout << Pantalla::dosLados("  Secuencial (recorre la lista)",
+                                         std::string(porSecuencial ? "encontrada" : "no encontrada") + " · " +
+                                         Pantalla::contar(compSecuencial, "comparación", "comparaciones"));
+         std::cout << Pantalla::dosLados("  Binaria (cédulas ordenadas)",
+                                         std::string(porBinaria ? "encontrada" : "no encontrada") + " · " +
+                                         Pantalla::contar(compBinaria, "comparación", "comparaciones"));
+         std::cout << Pantalla::dosLados("  Árbol binario de búsqueda",
+                                         std::string(porArbol ? "encontrada" : "no encontrada") + " · " +
+                                         Pantalla::contar(compArbol, "comparación", "comparaciones"));
       }
       else if (opcion == 4)
       {
-         // --- Hash abierto: el sistema muestra cada cubeta con su cadena de asistencias ---
-         sistema->mostrarHashAsistencias();
+         // --- Asistencias en orden (decisión 64): antes y después de Shellsort, con sus comparaciones ---
+         int comparaciones = sistema->comparacionesShellsort();   // ordena una copia: la lista no cambia
+         std::cout << std::endl
+                   << Pantalla::titulo("Asistencias ordenadas con Shellsort por fecha y hora de inicio (" +
+                                       Pantalla::contar(comparaciones, "comparación", "comparaciones") + ")");
+         if (sistema->getCantidadAsistencias() == 0)
+         {
+            std::cout << "No hay asistencias registradas." << std::endl;
+            continue;
+         }
+         std::cout << "Antes (en el orden en que se registraron):" << std::endl;
+         sistema->mostrarAsistenciasRegistro();
+         std::cout << std::endl << "Después (por fecha y hora de inicio de la franja):" << std::endl;
+         sistema->mostrarAsistencias();
       }
       else if (opcion == 5)
       {
+         // --- Hash abierto: el sistema muestra cada cubeta con su cadena de asistencias ---
+         std::cout << std::endl << Pantalla::titulo("Tabla de asistencias (hash abierto por encadenamiento)");
+         sistema->mostrarHashAsistencias();
+      }
+      else if (opcion == 6)
+      {
          // --- Hash cerrado: se muestra la tabla y se puede consultar un aula en una franja ---
+         std::cout << std::endl << Pantalla::titulo("Ocupación de aulas (hash cerrado con sondeo lineal)");
          sistema->mostrarHashAulas();
 
-         // Aula a consultar; Enter vacío vuelve al submenú sin consultar nada
-         std::string aula;
-         bool volver = false;
-         while (true)
+         // El aula ya no se puede dejar vacía para volver (Teclado no confirma un aula incompleta), así que
+         // primero se pregunta si se quiere consultar una; con n (o si se terminó la entrada) se vuelve al menú
+         std::cout << Pantalla::pregunta("¿Consultar un aula? (s/n)");
+         if (!Teclado::leerSiNo())
          {
-            std::cout << "Aula a consultar (Enter para volver): ";
-            if (!std::getline(std::cin, aula))
-            {
-               return;   // se terminó la entrada
-            }
-            if (aula.empty())
-            {
-               volver = true;
-               break;
-            }
-            if (Validador::validarAula(aula))
-            {
-               break;
-            }
-            std::cout << "Aula inválida: use letras o números, con guiones solo entre ellos." << std::endl;
+            continue;   // si se terminó la entrada, la próxima lectura del menú lo detecta y sale
          }
-         if (volver)
+         // Aula (paso 42): una letra, un guion y 3 dígitos, en mayúsculas
+         std::cout << Pantalla::pregunta("Aula (ej. A-101)");
+         std::string aula = Teclado::leerAula();
+         if (aula.empty())
          {
-            continue;
+            return;   // se terminó la entrada
          }
-         // Paso 38b: el aula se muestra en mayúsculas en la respuesta ("a-101" -> "A-101")
-         aula = Validador::enMayusculas(aula);
 
-         // Número de franja (decisión 63): una tecla del 1 al 7, igual que al asignar
-         std::cout << "Número de franja (1-7): ";
-         int numero = Teclado::leerOpcion(1, 7);
+         // Número de franja (decisión 63): la misma lista que al asignar una clase
+         int numero = elegirFranja();
          if (numero == -1)
          {
             return;   // se terminó la entrada
@@ -780,19 +881,21 @@ void Menu::menuEstructuras(void)
 
          // El sistema busca AULA#HH:MM en el hash cerrado (sin distinguir mayúsculas)
          std::string cedula;
+         std::cout << std::endl << Pantalla::titulo("Aula " + aula + " a las " + horaTexto.str());
          if (sistema->aulaOcupada(aula, horaTexto.str(), cedula))
          {
-            std::cout << "El aula " << aula << " está ocupada a las " << horaTexto.str()
-                      << " por el profesor con cédula " << cedula << "." << std::endl;
+            std::cout << "Ocupada por el profesor con cédula " << cedula << "." << std::endl;
          }
          else
          {
-            std::cout << "El aula " << aula << " está libre a las " << horaTexto.str() << "." << std::endl;
+            std::cout << "Libre." << std::endl;
          }
       }
-      else if (opcion == 6)
+      else   // opcion == 7: Teclado no deja elegir nada fuera del 0 al 7
       {
          // --- Grafo: matriz, conexiones y búsquedas desde una cédula, un NRC o un aula (decisión 60) ---
+         std::cout << std::endl
+                   << Pantalla::titulo("Relación profesores, NRC y aulas (grafo con matriz de adyacencia)");
          sistema->mostrarGrafo(ventana->getModoAvanzado());
 
          // Sin profesores no hay grafo: no se ofrece la ventana ni se pide un vértice
@@ -805,13 +908,13 @@ void Menu::menuEstructuras(void)
             abrirGrafoEnVentana();
          }
 
-         // Vértice de inicio: se repite hasta que exista en el grafo; Enter vacío vuelve al submenú.
+         // Vértice de inicio: se repite hasta que exista en el grafo; Enter vacío vuelve al menú.
          // bfsGrafo devuelve "" cuando el vértice no existe, así que también sirve para comprobarlo
          std::string origen;
          std::string porNiveles;
          while (true)
          {
-            std::cout << "Cédula, NRC o aula de inicio (Enter para volver): ";
+            std::cout << Pantalla::pregunta("Cédula, NRC o aula de inicio (Enter para volver)");
             if (!std::getline(std::cin, origen))
             {
                return;   // se terminó la entrada
@@ -825,18 +928,19 @@ void Menu::menuEstructuras(void)
             {
                break;
             }
-            std::cout << "Esa cédula, NRC o aula no está en el grafo." << std::endl;
+            std::cout << Pantalla::error("Esa cédula, NRC o aula no está en el grafo.") << std::endl;
          }
          if (origen.empty())
          {
             continue;
          }
+         std::cout << std::endl << Pantalla::titulo("Recorridos del grafo desde " + origen);
          std::cout << "Anchura (BFS): " << porNiveles << std::endl;
          std::cout << "Profundidad (DFS): " << sistema->dfsGrafo(origen) << std::endl;
 
          // Destino opcional: muestra cómo se conectan los dos vértices
          std::string destino;
-         std::cout << "Cédula, NRC o aula de destino para ver el camino (Enter para omitir): ";
+         std::cout << Pantalla::pregunta("Cédula, NRC o aula de destino para ver el camino (Enter para omitir)");
          if (!std::getline(std::cin, destino))
          {
             return;
@@ -846,7 +950,7 @@ void Menu::menuEstructuras(void)
             std::string camino = sistema->caminoGrafo(origen, destino);
             if (camino.empty())
             {
-               std::cout << "No hay camino: el destino no existe o está en otro grupo." << std::endl;
+               std::cout << Pantalla::mensaje("No hay camino.", "El destino no existe o está en otro grupo.");
             }
             else
             {
@@ -854,7 +958,6 @@ void Menu::menuEstructuras(void)
             }
          }
       }
-      // Teclado no deja elegir nada fuera del 0 al 6, así que no hace falta un caso «fuera de rango»
    }
 }
 
@@ -871,7 +974,7 @@ std::string Menu::leerCedula(void)
 {
    while (true)
    {
-      std::cout << "Cédula (10 dígitos): ";
+      std::cout << Pantalla::pregunta("Cédula (10 dígitos)");
       std::string cedula = Teclado::leerDigitos(10);
       if (cedula.empty())
       {
@@ -881,8 +984,8 @@ std::string Menu::leerCedula(void)
       {
          return cedula;
       }
-      std::cout << "Cédula inválida: debe tener 10 dígitos, una provincia válida y el dígito verificador correcto."
-                << std::endl;
+      std::cout << Pantalla::error("Cédula inválida: debe tener 10 dígitos, una provincia válida y el dígito "
+                                   "verificador correcto.") << std::endl;
    }
 }
 
