@@ -119,7 +119,7 @@ TEST_CASE("SistemaAsistencia_constructor_vacio")
 TEST_CASE("SistemaAsistencia_destructor_conDatos")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
    CHECK_NOTHROW(delete sistema);
 }
 
@@ -275,7 +275,8 @@ TEST_CASE("SistemaAsistencia_agregarFranja_aulaOcupadaDistintaMayuscula")
    FranjaHoraria* franja = new FranjaHoraria(new Hora(7, 0), new Hora(9, 0), "a-101", "0926687856");
    CHECK(sistema->agregarFranja("0926687856", franja) == false);    // a-101 es la misma aula que A-101
    CHECK(segundo->getFranjas()->estaVacia() == true);
-   CHECK(franja->getAula() == "a-101");                             // el aula no se convirtió
+   // Paso 38b: el aula se normaliza a mayúsculas al validarla, aunque la franja se rechace (misma aula)
+   CHECK(franja->getAula() == "A-101");
    delete franja;
    delete sistema;
 }
@@ -341,7 +342,7 @@ TEST_CASE("SistemaAsistencia_agregarFranja_otraAulaMismaFranja")
 TEST_CASE("SistemaAsistencia_registrarEntrada_aTiempoInicio")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:00") == true);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:00") == true);
    delete sistema;
 }
 
@@ -349,7 +350,7 @@ TEST_CASE("SistemaAsistencia_registrarEntrada_aTiempoInicio")
 TEST_CASE("SistemaAsistencia_registrarEntrada_aTiempoLimite")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:10") == true);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:10") == true);
    delete sistema;
 }
 
@@ -357,7 +358,7 @@ TEST_CASE("SistemaAsistencia_registrarEntrada_aTiempoLimite")
 TEST_CASE("SistemaAsistencia_registrarEntrada_tarde")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:11") == false);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:11") == false);
    delete sistema;
 }
 
@@ -365,7 +366,7 @@ TEST_CASE("SistemaAsistencia_registrarEntrada_tarde")
 TEST_CASE("SistemaAsistencia_registrarEntrada_profesorInexistente")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK(AyudaSistema::entrada(sistema, "0926687856", "2026-11-03", "07:05") == false);
+   CHECK(AyudaSistema::entrada(sistema, "0926687856", "2026-11-10", "07:05") == false);
    delete sistema;
 }
 
@@ -373,7 +374,7 @@ TEST_CASE("SistemaAsistencia_registrarEntrada_profesorInexistente")
 TEST_CASE("SistemaAsistencia_registrarEntrada_sinFranjaAEsaHora")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "11:00") == false);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "11:00") == false);
    delete sistema;
 }
 
@@ -382,8 +383,8 @@ TEST_CASE("SistemaAsistencia_registrarEntrada_sinFranjaAEsaHora")
 TEST_CASE("SistemaAsistencia_registrarEntrada_duplicada")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:01") == true);
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:08") == false);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:01") == true);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:08") == false);
    delete sistema;
 }
 
@@ -391,9 +392,9 @@ TEST_CASE("SistemaAsistencia_registrarEntrada_duplicada")
 TEST_CASE("SistemaAsistencia_registrarEntrada_trasCompleta")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:01");
-   AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:01");
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05") == false);
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:01");
+   AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:01");
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05") == false);
    delete sistema;
 }
 
@@ -411,7 +412,7 @@ TEST_CASE("SistemaAsistencia_registrarEntrada_fechaInvalida")
 TEST_CASE("SistemaAsistencia_registrarEntrada_horaNula")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK(sistema->registrarEntrada("1710034065", "2026-11-03", nullptr) == false);
+   CHECK(sistema->registrarEntrada("1710034065", "2026-11-10", nullptr) == false);
    delete sistema;
 }
 
@@ -420,7 +421,7 @@ TEST_CASE("SistemaAsistencia_registrarEntrada_horaNula")
 TEST_CASE("SistemaAsistencia_registrarEntrada_otraFecha")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05") == true);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05") == true);
    CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-04", "07:05") == true);
    delete sistema;
 }
@@ -433,8 +434,8 @@ TEST_CASE("SistemaAsistencia_registrarEntrada_otraFecha")
 TEST_CASE("SistemaAsistencia_registrarSalida_aTiempo")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
-   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:10") == true);
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:10") == true);
    delete sistema;
 }
 
@@ -442,7 +443,7 @@ TEST_CASE("SistemaAsistencia_registrarSalida_aTiempo")
 TEST_CASE("SistemaAsistencia_registrarSalida_sinEntrada")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:00") == false);
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:00") == false);
    delete sistema;
 }
 
@@ -450,7 +451,7 @@ TEST_CASE("SistemaAsistencia_registrarSalida_sinEntrada")
 TEST_CASE("SistemaAsistencia_registrarSalida_entradaDeOtraFecha")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
    CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-04", "09:00") == false);
    delete sistema;
 }
@@ -459,11 +460,11 @@ TEST_CASE("SistemaAsistencia_registrarSalida_entradaDeOtraFecha")
 TEST_CASE("SistemaAsistencia_registrarSalida_fueraDeVentana")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
-   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "08:59") == false);
-   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:11") == false);
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "08:59") == false);
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:11") == false);
    // La asistencia sigue esperando la salida: dentro de la ventana todavía se acepta
-   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:00") == true);
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:00") == true);
    delete sistema;
 }
 
@@ -471,9 +472,9 @@ TEST_CASE("SistemaAsistencia_registrarSalida_fueraDeVentana")
 TEST_CASE("SistemaAsistencia_registrarSalida_duplicada")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
-   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:01") == true);
-   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:05") == false);
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:01") == true);
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:05") == false);
    delete sistema;
 }
 
@@ -481,10 +482,10 @@ TEST_CASE("SistemaAsistencia_registrarSalida_duplicada")
 TEST_CASE("SistemaAsistencia_registrarSalida_datosInvalidos")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
-   CHECK(AyudaSistema::salida(sistema, "0926687856", "2026-11-03", "09:00") == false);
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
+   CHECK(AyudaSistema::salida(sistema, "0926687856", "2026-11-10", "09:00") == false);
    CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-13-03", "09:00") == false);
-   CHECK(sistema->registrarSalida("1710034065", "2026-11-03", nullptr) == false);
+   CHECK(sistema->registrarSalida("1710034065", "2026-11-10", nullptr) == false);
    delete sistema;
 }
 
@@ -647,10 +648,10 @@ TEST_CASE("SistemaAsistencia_flujoCompleto_franjasConsecutivas")
    REQUIRE(AyudaSistema::agregarFranja(sistema, "1710034065", "07:00", "09:00", "A-101") == true);
    REQUIRE(AyudaSistema::agregarFranja(sistema, "1710034065", "09:00", "11:00", "B-202") == true);
 
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05") == true);   // entra a 7-9
-   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:02") == true);    // sale de 7-9
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "09:05") == true);   // entra a 9-11
-   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "11:10") == true);    // sale de 9-11
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05") == true);   // entra a 7-9
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:02") == true);    // sale de 7-9
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "09:05") == true);   // entra a 9-11
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "11:10") == true);    // sale de 9-11
 
    std::string impreso;
    {
@@ -659,8 +660,8 @@ TEST_CASE("SistemaAsistencia_flujoCompleto_franjasConsecutivas")
       impreso = captura.texto();
    }
    CHECK(impreso ==
-         "2026-11-03 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | Salida: 09:02 | Estado: Completa\n"
-         "2026-11-03 | Cédula: 1710034065 | Franja: 09:00 | Entrada: 09:05 | Salida: 11:10 | Estado: Completa\n");
+         "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | Salida: 09:02 | Estado: Completa\n"
+         "2026-11-10 | Cédula: 1710034065 | Franja: 09:00 | Entrada: 09:05 | Salida: 11:10 | Estado: Completa\n");
    delete sistema;
 }
 
@@ -672,14 +673,14 @@ TEST_CASE("SistemaAsistencia_flujoCompleto_franjasConsecutivas")
 TEST_CASE("SistemaAsistencia_mostrarAsistencias_conRegistros")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
    std::string impreso;
    {
       CapturaSalidaSistema captura;
       sistema->mostrarAsistencias();
       impreso = captura.texto();
    }
-   CHECK(impreso == "2026-11-03 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+   CHECK(impreso == "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
                     "Salida: --:-- | Estado: Entrada registrada\n");
    delete sistema;
 }
@@ -691,8 +692,8 @@ TEST_CASE("SistemaAsistencia_mostrarAsistenciaProfesor_filtraPorCedula")
    AyudaSistema::agregarProfesor(sistema, "0926687856", "Ana", "López");
    // Otra aula: A-101 ya la ocupa el primer profesor a las 07:00 (decisión 25)
    AyudaSistema::agregarFranja(sistema, "0926687856", "07:00", "09:00", "B-202");
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
-   AyudaSistema::entrada(sistema, "0926687856", "2026-11-03", "07:06");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
+   AyudaSistema::entrada(sistema, "0926687856", "2026-11-10", "07:06");
    std::string impreso;
    {
       CapturaSalidaSistema captura;
@@ -749,7 +750,7 @@ TEST_CASE("SistemaAsistencia_mostrarProfesores_conProfesores")
       impreso = captura.texto();
    }
    CHECK(impreso == "Cédula: 1710034065 | Nombre: Juan Pérez\n"
-                    "  07:00 - 09:00 | Aula: A-101\n"
+                    "  07:00 - 09:00 | Aula: A-101 | sin NRC\n"
                     "Cédula: 0926687856 | Nombre: Ana López\n"
                     "  Sin franjas asignadas\n");
    delete sistema;
@@ -1063,9 +1064,9 @@ TEST_CASE("SistemaAsistencia_buscarBinaria_rechazadoNoSeIndexa")
 TEST_CASE("SistemaAsistencia_existeAsistencia_antesYDespuesDeEntrada")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-03", "07:00"));
-   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05"));
-   CHECK(sistema->existeAsistencia("1710034065", "2026-11-03", "07:00"));
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-10", "07:00"));
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05"));
+   CHECK(sistema->existeAsistencia("1710034065", "2026-11-10", "07:00"));
    delete sistema;
 }
 
@@ -1073,10 +1074,10 @@ TEST_CASE("SistemaAsistencia_existeAsistencia_antesYDespuesDeEntrada")
 TEST_CASE("SistemaAsistencia_existeAsistencia_otraFecha")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
    CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-04", "07:00"));
-   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-03", "09:00"));   // otra franja
-   CHECK_FALSE(sistema->existeAsistencia("0926687856", "2026-11-03", "07:00"));   // otra cédula
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-10", "09:00"));   // otra franja
+   CHECK_FALSE(sistema->existeAsistencia("0926687856", "2026-11-10", "07:00"));   // otra cédula
    delete sistema;
 }
 
@@ -1084,8 +1085,8 @@ TEST_CASE("SistemaAsistencia_existeAsistencia_otraFecha")
 TEST_CASE("SistemaAsistencia_existeAsistencia_entradaRechazadaNoSeIndexa")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK_FALSE(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:11"));
-   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-03", "07:00"));
+   CHECK_FALSE(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:11"));
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-10", "07:00"));
    delete sistema;
 }
 
@@ -1103,11 +1104,11 @@ TEST_CASE("SistemaAsistencia_mostrarHashAsistencias_vacio")
    delete sistema;
 }
 
-// Verifica que mostrarHashAsistencias muestre la asistencia en su cubeta (la 3, ver funcionHash).
+// Verifica que mostrarHashAsistencias muestre la asistencia en su cubeta (la 2, ver funcionHash).
 TEST_CASE("SistemaAsistencia_mostrarHashAsistencias_conAsistencia")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
    std::string impreso;
    {
       CapturaSalidaSistema captura;
@@ -1115,7 +1116,7 @@ TEST_CASE("SistemaAsistencia_mostrarHashAsistencias_conAsistencia")
       impreso = captura.texto();
    }
    CHECK(impreso.find("Asistencias: 1 | Cubetas: 11") != std::string::npos);
-   CHECK(impreso.find("[03] -> 1710034065-2026-11-03-07:00\n") != std::string::npos);
+   CHECK(impreso.find("[02] -> 1710034065-2026-11-10-07:00\n") != std::string::npos);
    delete sistema;
 }
 
@@ -1179,7 +1180,9 @@ TEST_CASE("SistemaAsistencia_mostrarHashAulas_vacioYConFranja")
       impresoFranja = captura.texto();
    }
    CHECK(impresoVacio == "No hay franjas asignadas.\n");
-   CHECK(impresoFranja.find("[00] A-101#07:00 -> 1710034065 (ideal 00)\n") != std::string::npos);
+   CHECK(impresoFranja.find("[00] A-101#07:00 -> 1710034065 (en su casilla)\n") != std::string::npos);
+   CHECK(impresoFranja.find("Cada aula a una hora se guarda en la casilla que calcula la función hash; "
+                            "si está ocupada, pasa a la siguiente libre (sondeo lineal)\n") != std::string::npos);
    delete vacio;
    delete conFranja;
 }
@@ -1213,6 +1216,36 @@ TEST_CASE("SistemaAsistencia_tieneFranjas_casos")
    CHECK_FALSE(sistema->tieneFranjas("1710034065"));
    AyudaSistema::agregarFranja(sistema, "1710034065", "07:00", "09:00");
    CHECK(sistema->tieneFranjas("1710034065"));
+   delete sistema;
+}
+
+// Verifica tieneFranja (decisión 62): false sin profesor, false con profesor sin franjas, true con la
+// franja asignada (07:00) y false con otra franja (09:00). La consulta no modifica nada: después se puede
+// asignar la de las 09:00 y la de las 07:00 sigue rechazándose por duplicada.
+TEST_CASE("SistemaAsistencia_tieneFranja_casos")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   CHECK_FALSE(sistema->tieneFranja("1710034065", "07:00"));
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   CHECK_FALSE(sistema->tieneFranja("1710034065", "07:00"));
+   AyudaSistema::agregarFranja(sistema, "1710034065", "07:00", "09:00");
+   CHECK(sistema->tieneFranja("1710034065", "07:00"));
+   CHECK_FALSE(sistema->tieneFranja("1710034065", "09:00"));
+   CHECK(AyudaSistema::agregarFranja(sistema, "1710034065", "09:00", "11:00", "A-102") == true);
+   CHECK(sistema->tieneFranja("1710034065", "09:00"));
+   CHECK(AyudaSistema::agregarFranja(sistema, "1710034065", "07:00", "09:00", "B-201") == false);
+   delete sistema;
+}
+
+// Verifica que tieneFranja mire solo las franjas de ese profesor: la franja de otro profesor no cuenta,
+// y una cédula vacía o una hora vacía devuelven false.
+TEST_CASE("SistemaAsistencia_tieneFranja_otroProfesorYVacios")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();   // 1710034065, 07:00, A-101
+   AyudaSistema::agregarProfesor(sistema, "0926687856");
+   CHECK_FALSE(sistema->tieneFranja("0926687856", "07:00"));
+   CHECK_FALSE(sistema->tieneFranja("", "07:00"));
+   CHECK_FALSE(sistema->tieneFranja("1710034065", ""));
    delete sistema;
 }
 
@@ -1271,18 +1304,74 @@ TEST_CASE("SistemaAsistencia_ventanaSalidaAbierta_limites")
 TEST_CASE("SistemaAsistencia_asistenciaCompletaYPendiente_tresEstados")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
-   CHECK_FALSE(sistema->asistenciaCompleta("1710034065", "2026-11-03", "07:00"));
-   CHECK_FALSE(sistema->tieneSalidaPendiente("1710034065", "2026-11-03"));
+   CHECK_FALSE(sistema->asistenciaCompleta("1710034065", "2026-11-10", "07:00"));
+   CHECK_FALSE(sistema->tieneSalidaPendiente("1710034065", "2026-11-10"));
 
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
-   CHECK_FALSE(sistema->asistenciaCompleta("1710034065", "2026-11-03", "07:00"));
-   CHECK(sistema->tieneSalidaPendiente("1710034065", "2026-11-03"));
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
+   CHECK_FALSE(sistema->asistenciaCompleta("1710034065", "2026-11-10", "07:00"));
+   CHECK(sistema->tieneSalidaPendiente("1710034065", "2026-11-10"));
    CHECK_FALSE(sistema->tieneSalidaPendiente("1710034065", "2026-11-04"));
 
-   AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:05");
-   CHECK(sistema->asistenciaCompleta("1710034065", "2026-11-03", "07:00"));
-   CHECK_FALSE(sistema->tieneSalidaPendiente("1710034065", "2026-11-03"));
-   CHECK_FALSE(sistema->tieneSalidaPendiente("0926687856", "2026-11-03"));   // no registrado
+   AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:05");
+   CHECK(sistema->asistenciaCompleta("1710034065", "2026-11-10", "07:00"));
+   CHECK_FALSE(sistema->tieneSalidaPendiente("1710034065", "2026-11-10"));
+   CHECK_FALSE(sistema->tieneSalidaPendiente("0926687856", "2026-11-10"));   // no registrado
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// Feriados nacionales (decisión 58, paso 37)
+// ---------------------------------------------------------------------
+
+// Verifica que no se registre la entrada en un feriado nacional que cae entre semana: 3 de noviembre de 2026
+// (martes, Independencia de Cuenca), 25 de diciembre de 2026 (viernes, Navidad) y lunes de Carnaval
+// (2026-02-16). Profesor, franja y hora son válidos: solo el feriado lo bloquea, y tras el rechazo no queda
+// ninguna asistencia creada.
+TEST_CASE("SistemaAsistencia_registrarEntrada_feriado")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05") == false);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-12-25", "07:05") == false);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-02-16", "07:05") == false);
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-11-03", "07:00"));
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-12-25", "07:00"));
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-02-16", "07:00"));
+   delete sistema;
+}
+
+// Verifica que el día laborable siguiente a un feriado funcione con los mismos datos: el miércoles
+// 2026-11-04 (después del feriado del 3) y el miércoles de ceniza 2026-02-18 (después de Carnaval).
+// Prueba que solo el feriado bloquea, no la semana en que cae.
+TEST_CASE("SistemaAsistencia_registrarEntrada_diaDespuesDelFeriado")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-11-04", "07:05") == true);
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-02-18", "07:05") == true);
+   CHECK(sistema->existeAsistencia("1710034065", "2026-11-04", "07:00"));
+   delete sistema;
+}
+
+// Verifica que tampoco se registre la salida en feriado (Viernes Santo 2026-04-03, dentro de la ventana de
+// salida) y que no se cree ni cambie ninguna asistencia; el día laborable siguiente la salida funciona tras
+// su entrada.
+TEST_CASE("SistemaAsistencia_registrarSalida_feriado")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-04-03", "09:05") == false);
+   CHECK_FALSE(sistema->existeAsistencia("1710034065", "2026-04-03", "07:00"));
+   CHECK(AyudaSistema::entrada(sistema, "1710034065", "2026-04-06", "07:05") == true);   // lunes
+   CHECK(AyudaSistema::salida(sistema, "1710034065", "2026-04-06", "09:05") == true);
+   delete sistema;
+}
+
+// Verifica que en un feriado no se ofrezca ninguna próxima ventana, aunque la hora sea temprana.
+TEST_CASE("SistemaAsistencia_proximaVentana_feriado")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   Hora* temprano = new Hora(6, 30);
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", temprano, true) == "");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-04", temprano, true) == "07:00 - 07:10");
+   delete temprano;
    delete sistema;
 }
 
@@ -1299,17 +1388,17 @@ TEST_CASE("SistemaAsistencia_proximaVentana_entrada")
    Hora* limite = new Hora(7, 10);
    Hora* pasada = new Hora(7, 11);
    Hora* noche = new Hora(20, 0);
-   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", temprano, true) == "07:00 - 07:10");
-   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", limite, true) == "07:00 - 07:10");
-   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", pasada, true) == "15:00 - 15:10");
-   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", noche, true) == "");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-10", temprano, true) == "07:00 - 07:10");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-10", limite, true) == "07:00 - 07:10");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-10", pasada, true) == "15:00 - 15:10");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-10", noche, true) == "");
    CHECK(sistema->proximaVentana("1710034065", "2026-11-07", temprano, true) == "");   // sábado
-   CHECK(sistema->proximaVentana("0926687856", "2026-11-03", temprano, true) == "");
-   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", nullptr, true) == "");
+   CHECK(sistema->proximaVentana("0926687856", "2026-11-10", temprano, true) == "");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-10", nullptr, true) == "");
 
    // Con la entrada de las 07:00 ya hecha, la siguiente es la de las 15:00
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
-   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", limite, true) == "15:00 - 15:10");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-10", limite, true) == "15:00 - 15:10");
    delete temprano;
    delete limite;
    delete pasada;
@@ -1322,11 +1411,11 @@ TEST_CASE("SistemaAsistencia_proximaVentana_salida")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
    Hora* hora = new Hora(8, 0);
-   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", hora, false) == "");
-   AyudaSistema::entrada(sistema, "1710034065", "2026-11-03", "07:05");
-   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", hora, false) == "09:00 - 09:10");
-   AyudaSistema::salida(sistema, "1710034065", "2026-11-03", "09:05");
-   CHECK(sistema->proximaVentana("1710034065", "2026-11-03", hora, false) == "");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-10", hora, false) == "");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-10", hora, false) == "09:00 - 09:10");
+   AyudaSistema::salida(sistema, "1710034065", "2026-11-10", "09:05");
+   CHECK(sistema->proximaVentana("1710034065", "2026-11-10", hora, false) == "");
    delete hora;
    delete sistema;
 }
@@ -1400,7 +1489,7 @@ TEST_CASE("SistemaAsistencia_mostrarGrafo_vacioYConFranja")
    CHECK(impresoVacio == "No hay profesores registrados.\n");
    CHECK(impresoFranja.find("  0 1710034065   0   1\n  1 A-101        1   0\n") != std::string::npos);
    CHECK(impresoFranja.find("1710034065\n└── A-101\n") != std::string::npos);
-   CHECK(impresoFranja.find("Grupos que no comparten aulas: 1\n") != std::string::npos);
+   CHECK(impresoFranja.find("Grupos que no comparten NRC ni aulas: 1\n") != std::string::npos);
    delete vacio;
    delete conFranja;
 }
@@ -1450,5 +1539,267 @@ TEST_CASE("SistemaAsistencia_mostrar_ramasAscii")
    CHECK(impreso.find(" -> 1710034065") != std::string::npos);
    CHECK(impreso.find("`-- A-101") != std::string::npos);
    CHECK(impreso.find("\xE2") == std::string::npos);
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// NRC (decisiones 59 y 62)
+// ---------------------------------------------------------------------
+
+// Crea una franja de 2 horas desde horaInicio (7, 9, ...) con el aula y el NRC dados.
+// Quien llama es su dueño hasta que agregarFranja la acepte.
+class AyudaNrc
+{
+public:
+   static FranjaHoraria* franja(std::string cedula, int horaInicio, std::string aula, std::string nrc)
+   {
+      return new FranjaHoraria(new Hora(horaInicio, 0), new Hora(horaInicio + 2, 0), aula, cedula, nrc);
+   }
+};
+
+// Verifica que un NRC no pueda pertenecer a dos profesores distintos: la segunda franja (otra hora y otra
+// aula, así que solo choca el NRC) se rechaza, el segundo profesor no la recibe y quien llamó la libera.
+TEST_CASE("SistemaAsistencia_agregarFranja_nrcDeOtroProfesor")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarProfesor(sistema, "0926687856", "Ana", "López");
+   CHECK(sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 7, "A-101", "12345")) == true);
+   FranjaHoraria* otra = AyudaNrc::franja("0926687856", 9, "B-201", "12345");
+   CHECK(sistema->agregarFranja("0926687856", otra) == false);
+   CHECK_FALSE(sistema->tieneFranjas("0926687856"));
+   delete otra;   // rechazada: quien llamó sigue siendo su dueño (decisión 4)
+   delete sistema;
+}
+
+// Verifica que el mismo profesor sí pueda tener el mismo NRC en otra franja (la misma clase en otro horario).
+TEST_CASE("SistemaAsistencia_agregarFranja_mismoNrcMismoProfesor")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   CHECK(sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 7, "A-101", "12345")) == true);
+   CHECK(sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 11, "A-101", "12345")) == true);
+   CHECK(sistema->tieneFranja("1710034065", "11:00"));
+   delete sistema;
+}
+
+// Verifica que las franjas sin NRC no choquen entre sí: dos profesores con NRC vacío se aceptan
+// (así se cargan las líneas antiguas de registros.txt).
+TEST_CASE("SistemaAsistencia_agregarFranja_sinNrcDosProfesores")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarProfesor(sistema, "0926687856", "Ana", "López");
+   CHECK(sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 7, "A-101", "")) == true);
+   CHECK(sistema->agregarFranja("0926687856", AyudaNrc::franja("0926687856", 9, "B-201", "")) == true);
+   delete sistema;
+}
+
+// Verifica que un NRC con formato inválido (4 dígitos o letras) se rechace aunque nadie lo tenga.
+TEST_CASE("SistemaAsistencia_agregarFranja_nrcInvalido")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   FranjaHoraria* corta = AyudaNrc::franja("1710034065", 7, "A-101", "1234");
+   FranjaHoraria* letras = AyudaNrc::franja("1710034065", 7, "A-101", "12a45");
+   CHECK(sistema->agregarFranja("1710034065", corta) == false);
+   CHECK(sistema->agregarFranja("1710034065", letras) == false);
+   CHECK_FALSE(sistema->tieneFranjas("1710034065"));
+   delete corta;
+   delete letras;
+   delete sistema;
+}
+
+// Verifica nrcAsignado: false sin franjas, true con la cédula del dueño tras asignarlo, false con otro NRC
+// (sin cambiar la cédula recibida) y false con el NRC vacío aunque haya franjas sin NRC.
+TEST_CASE("SistemaAsistencia_nrcAsignado_casos")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   std::string cedula = "sin cambio";
+   CHECK_FALSE(sistema->nrcAsignado("12345", cedula));
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarProfesor(sistema, "0926687856", "Ana", "López");
+   sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 7, "A-101", ""));
+   sistema->agregarFranja("0926687856", AyudaNrc::franja("0926687856", 9, "B-201", "54321"));
+   CHECK_FALSE(sistema->nrcAsignado("12345", cedula));
+   CHECK(cedula == "sin cambio");
+   CHECK_FALSE(sistema->nrcAsignado("", cedula));
+   CHECK(cedula == "sin cambio");
+   CHECK(sistema->nrcAsignado("54321", cedula));
+   CHECK(cedula == "0926687856");
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// Aula en mayúsculas (paso 38b)
+// ---------------------------------------------------------------------
+
+// Verifica que una franja aceptada guarde el aula en mayúsculas ("lab3" -> "LAB3"), que así salga en el
+// listado de profesores y que se encuentre ocupada con cualquier forma de escribirla.
+TEST_CASE("SistemaAsistencia_agregarFranja_aulaEnMayusculas")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   FranjaHoraria* franja = new FranjaHoraria(new Hora(7, 0), new Hora(9, 0), "lab3", "1710034065", "12345");
+   REQUIRE(sistema->agregarFranja("1710034065", franja) == true);
+   CHECK(franja->getAula() == "LAB3");   // la franja ahora es del profesor; solo se consulta
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarProfesores();
+      impreso = captura.texto();
+   }
+   CHECK(impreso.find("07:00 - 09:00 | Aula: LAB3 | NRC: 12345") != std::string::npos);
+   CHECK(impreso.find("lab3") == std::string::npos);
+   std::string ocupante;
+   CHECK(sistema->aulaOcupada("Lab3", "07:00", ocupante));
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// Grafo con NRC (decisión 60, paso 39)
+// ---------------------------------------------------------------------
+
+// Verifica el grafo con NRC: Juan dicta el 12345 en A-101 (dos franjas, un solo vértice NRC) y Ana el 54321
+// en A-101 a otra hora. Vértices: 2 profesores, 2 NRC y 1 aula; aristas profesor–NRC y NRC–aula, sin la
+// arista directa profesor–aula. El BFS desde el aula muestra a quién afecta cerrarla.
+TEST_CASE("SistemaAsistencia_grafo_conNrc")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065", "Juan");
+   AyudaSistema::agregarProfesor(sistema, "0926687856", "Ana");
+   sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 7, "A-101", "12345"));
+   sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 9, "a-101", "12345"));
+   sistema->agregarFranja("0926687856", AyudaNrc::franja("0926687856", 11, "A-101", "54321"));
+
+   Grafo* grafo = new Grafo();
+   sistema->construirGrafo(grafo);
+   CHECK(grafo->getCantidad() == 5);
+   CHECK(grafo->contarAristas() == 4);
+   CHECK(grafo->existeArista("1710034065", "NRC 12345"));
+   CHECK(grafo->existeArista("NRC 12345", "A-101"));
+   CHECK(grafo->existeArista("0926687856", "NRC 54321"));
+   CHECK(grafo->existeArista("NRC 54321", "A-101"));
+   CHECK_FALSE(grafo->existeArista("1710034065", "A-101"));   // la conexión pasa por el NRC
+   delete grafo;
+
+   CHECK(sistema->bfsGrafo("a-101") == "A-101, NRC 12345, NRC 54321, 1710034065, 0926687856");
+   CHECK(sistema->caminoGrafo("1710034065", "0926687856")
+         == "1710034065 -> NRC 12345 -> A-101 -> NRC 54321 -> 0926687856");
+   CHECK(sistema->gruposGrafo() == 1);
+   delete sistema;
+}
+
+// Verifica que un NRC se busque escribiendo solo sus 5 dígitos o el nombre del vértice, y que un NRC que no
+// existe no se encuentre.
+TEST_CASE("SistemaAsistencia_grafo_buscarNrc")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065", "Juan");
+   sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 7, "LAB3", "12345"));
+   CHECK(sistema->bfsGrafo("12345") == "NRC 12345, 1710034065, LAB3");
+   CHECK(sistema->dfsGrafo("nrc 12345") == "NRC 12345, 1710034065, LAB3");
+   CHECK(sistema->caminoGrafo("12345", "lab3") == "NRC 12345 -> LAB3");
+   CHECK(sistema->bfsGrafo("99999") == "");
+   delete sistema;
+}
+
+// Verifica que un aula llamada con 5 dígitos se siga encontrando cuando no hay un NRC con ese número.
+TEST_CASE("SistemaAsistencia_grafo_aulaDeCincoDigitos")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065", "Juan");
+   sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 7, "20304", "12345"));
+   CHECK(sistema->bfsGrafo("20304") == "20304, NRC 12345, 1710034065");
+   delete sistema;
+}
+
+// Verifica la mezcla: una franja con NRC y otra sin NRC (cargada de una línea antigua). La sin NRC no crea
+// vértice NRC y une directo al profesor con su aula; la otra pasa por su NRC.
+TEST_CASE("SistemaAsistencia_grafo_franjaSinNrc")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065", "Juan");
+   sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 7, "A-101", ""));
+   sistema->agregarFranja("1710034065", AyudaNrc::franja("1710034065", 9, "B-201", "12345"));
+   Grafo* grafo = new Grafo();
+   sistema->construirGrafo(grafo);
+   CHECK(grafo->getCantidad() == 4);   // profesor, A-101, B-201 y un solo NRC
+   CHECK(grafo->existeArista("1710034065", "A-101"));
+   CHECK(grafo->existeArista("1710034065", "NRC 12345"));
+   CHECK(grafo->existeArista("NRC 12345", "B-201"));
+   CHECK_FALSE(grafo->existeArista("1710034065", "B-201"));
+   delete grafo;
+   delete sistema;
+}
+
+// ---------------------------------------------------------------------
+// Listados ordenados con Shellsort (decisión 61, paso 40)
+// ---------------------------------------------------------------------
+
+// Verifica que "Ver todas las asistencias" salga por fecha y hora de inicio aunque se registren desordenadas:
+// se registra primero el martes 09:00, luego el lunes 07:00, luego el martes 07:00 y el lunes 09:00.
+TEST_CASE("SistemaAsistencia_mostrarAsistencias_ordenadas")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarFranja(sistema, "1710034065", "07:00", "09:00", "A-101");
+   AyudaSistema::agregarFranja(sistema, "1710034065", "09:00", "11:00", "A-102");
+   REQUIRE(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "09:05"));
+   REQUIRE(AyudaSistema::entrada(sistema, "1710034065", "2026-11-09", "07:05"));
+   REQUIRE(AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05"));
+   REQUIRE(AyudaSistema::entrada(sistema, "1710034065", "2026-11-09", "09:05"));
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarAsistencias();
+      impreso = captura.texto();
+   }
+   std::size_t a = impreso.find("2026-11-09 | Cédula: 1710034065 | Franja: 07:00");
+   std::size_t b = impreso.find("2026-11-09 | Cédula: 1710034065 | Franja: 09:00");
+   std::size_t c = impreso.find("2026-11-10 | Cédula: 1710034065 | Franja: 07:00");
+   std::size_t d = impreso.find("2026-11-10 | Cédula: 1710034065 | Franja: 09:00");
+   REQUIRE(a != std::string::npos);
+   REQUIRE(b != std::string::npos);
+   REQUIRE(c != std::string::npos);
+   REQUIRE(d != std::string::npos);
+   CHECK(a < b);
+   CHECK(b < c);
+   CHECK(c < d);
+   delete sistema;
+}
+
+// Verifica que "Ver asistencias de un profesor" muestre solo las suyas, también ordenadas, y que ordenar no
+// cambie la lista del sistema (las asistencias siguen existiendo y se pueden volver a mostrar).
+TEST_CASE("SistemaAsistencia_mostrarAsistenciaProfesor_ordenadas")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   AyudaSistema::agregarProfesor(sistema, "0926687856", "Ana", "López");
+   AyudaSistema::agregarFranja(sistema, "1710034065", "07:00", "09:00", "A-101");
+   AyudaSistema::agregarFranja(sistema, "0926687856", "07:00", "09:00", "B-201");
+   REQUIRE(AyudaSistema::entrada(sistema, "1710034065", "2026-11-11", "07:05"));
+   REQUIRE(AyudaSistema::entrada(sistema, "0926687856", "2026-11-09", "07:05"));
+   REQUIRE(AyudaSistema::entrada(sistema, "1710034065", "2026-11-09", "07:05"));
+   std::string impreso;
+   std::string otraVez;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarAsistenciaProfesor("1710034065");
+      impreso = captura.texto();
+   }
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarAsistenciaProfesor("1710034065");
+      otraVez = captura.texto();
+   }
+   CHECK(impreso.find("0926687856") == std::string::npos);   // solo las de esa cédula
+   std::size_t lunes = impreso.find("2026-11-09");
+   std::size_t miercoles = impreso.find("2026-11-11");
+   REQUIRE(lunes != std::string::npos);
+   REQUIRE(miercoles != std::string::npos);
+   CHECK(lunes < miercoles);
+   CHECK(otraVez == impreso);
+   CHECK(sistema->existeAsistencia("0926687856", "2026-11-09", "07:00"));
    delete sistema;
 }

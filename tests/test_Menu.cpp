@@ -1,6 +1,7 @@
 // Archivo: test_Menu.cpp
 // Pruebas de unidad de la clase Menu. Solo se prueba la parte sin interacción
-// (construcción, destrucción y métodos static de cálculo); los menús, la lectura de datos y el uso de la fecha
+// (construcción, destrucción y motivoRechazo); los cálculos de la ventana se prueban en test_VentanaGrafica.cpp.
+// Los menús, la lectura de datos y el uso de la fecha
 // y hora actuales se verifican manualmente ejecutando el programa.
 
 #include "doctest.h"
@@ -26,7 +27,7 @@ public:
 
    // Devuelve el motivo para esa hora "HH:MM" en la fecha indicada (por defecto, un martes).
    static std::string motivo(const SistemaAsistencia* sistema, std::string hhmm, bool entrada,
-                             std::string fecha = "2026-11-03", std::string cedula = "1710034065")
+                             std::string fecha = "2026-11-10", std::string cedula = "1710034065")
    {
       Hora* hora = new Hora(hhmm);
       std::string texto = Menu::motivoRechazo(sistema, cedula, fecha, hora, entrada);
@@ -34,12 +35,12 @@ public:
       return texto;
    }
 
-   // Registra una entrada o una salida en el martes 2026-11-03 y devuelve si el sistema la aceptó.
+   // Registra una entrada o una salida en el martes 2026-11-10 y devuelve si el sistema la aceptó.
    static bool registrar(SistemaAsistencia* sistema, std::string hhmm, bool entrada)
    {
       Hora* hora = new Hora(hhmm);
-      bool aceptada = entrada ? sistema->registrarEntrada("1710034065", "2026-11-03", hora)
-                              : sistema->registrarSalida("1710034065", "2026-11-03", hora);
+      bool aceptada = entrada ? sistema->registrarEntrada("1710034065", "2026-11-10", hora)
+                              : sistema->registrarSalida("1710034065", "2026-11-10", hora);
       delete hora;
       return aceptada;
    }
@@ -82,8 +83,25 @@ TEST_CASE("Menu_motivoRechazo_causasGenerales")
          == "no se puede registrar asistencia en sábado ni domingo.");
    CHECK(AyudaMenu::motivo(sistema, "09:05", false, "2026-11-08", "0926687856")
          == "no se puede registrar asistencia en sábado ni domingo.");
-   CHECK(AyudaMenu::motivo(sistema, "07:05", true, "2026-11-03", "0926687856")
+   CHECK(AyudaMenu::motivo(sistema, "07:05", true, "2026-11-10", "0926687856")
          == "el profesor no tiene franjas asignadas.");
+   delete sistema;
+}
+
+// Verifica el motivo del feriado nacional (decisión 58): con el nombre del feriado, en entrada y salida.
+// Va después del fin de semana: el 25 de diciembre de 2027 es sábado, así que gana el aviso del fin de semana.
+// Y va después del profesor: una cédula no registrada sigue dando ese motivo.
+TEST_CASE("Menu_motivoRechazo_feriado")
+{
+   SistemaAsistencia* sistema = AyudaMenu::sistemaDosFranjas();
+   CHECK(AyudaMenu::motivo(sistema, "07:05", true, "2026-11-03")
+         == "hoy es feriado nacional: Independencia de Cuenca. No se puede registrar asistencia.");
+   CHECK(AyudaMenu::motivo(sistema, "09:05", false, "2026-12-25")
+         == "hoy es feriado nacional: Navidad. No se puede registrar asistencia.");
+   CHECK(AyudaMenu::motivo(sistema, "07:05", true, "2027-12-25")
+         == "no se puede registrar asistencia en sábado ni domingo.");
+   CHECK(AyudaMenu::motivo(sistema, "07:05", true, "2026-11-03", "0502341175")
+         == "el profesor no está registrado.");
    delete sistema;
 }
 
@@ -150,69 +168,4 @@ TEST_CASE("Menu_motivoRechazo_coincideConElSistema")
       }
    }
    CHECK(coincide);
-}
-
-// ---------------------------------------------------------------------
-// Tarjeta gráfica y cálculos de la ventana (decisiones 51 y 52)
-// ---------------------------------------------------------------------
-
-// Verifica que NVIDIA, AMD y RADEON activen el modo avanzado sin importar las mayúsculas, también
-// cuando aparecen junto a otra tarjeta.
-TEST_CASE("Menu_esModoAvanzado_marcasAceptadas")
-{
-   CHECK(Menu::esModoAvanzado("NVIDIA GeForce RTX 3060"));
-   CHECK(Menu::esModoAvanzado("nvidia quadro"));
-   CHECK(Menu::esModoAvanzado("AMD Custom GPU"));
-   CHECK(Menu::esModoAvanzado("Radeon RX 580"));
-   CHECK(Menu::esModoAvanzado("Intel(R) UHD Graphics / NVIDIA GeForce MX250"));
-}
-
-// Verifica que otras tarjetas y un nombre vacío (no se pudo leer) usen el modo básico.
-TEST_CASE("Menu_esModoAvanzado_otras")
-{
-   CHECK_FALSE(Menu::esModoAvanzado("Intel(R) UHD Graphics"));
-   CHECK_FALSE(Menu::esModoAvanzado("Microsoft Basic Display Adapter"));
-   CHECK_FALSE(Menu::esModoAvanzado(""));
-}
-
-// Verifica los centros de 4 partes en 800 píxeles, con y sin margen, un solo elemento (al centro) y
-// total 0 (no divide para cero).
-TEST_CASE("Menu_posicionEnArea_centros")
-{
-   CHECK(Menu::posicionEnArea(0, 4, 800, 0) == 100);
-   CHECK(Menu::posicionEnArea(1, 4, 800, 0) == 300);
-   CHECK(Menu::posicionEnArea(3, 4, 800, 0) == 700);
-   CHECK(Menu::posicionEnArea(0, 4, 800, 40) == 130);   // 40 + 720 / 8
-   CHECK(Menu::posicionEnArea(0, 1, 800, 40) == 400);
-   CHECK(Menu::posicionEnArea(0, 0, 800, 40) == 400);
-}
-
-// Verifica que la posición sea proporcional al tamaño (al doble de ancho, el doble de lejos) y que todas
-// las posiciones queden ordenadas y dentro del área, sea grande o pequeña.
-TEST_CASE("Menu_posicionEnArea_seAdaptaAlTamano")
-{
-   CHECK(Menu::posicionEnArea(2, 7, 1400, 0) == 2 * Menu::posicionEnArea(2, 7, 700, 0));
-   bool correcto = true;
-   for (int tamano = 200; tamano <= 2000; tamano += 100)
-   {
-      int anterior = 0;
-      for (int i = 0; i < 7; i++)
-      {
-         int posicion = Menu::posicionEnArea(i, 7, tamano, 30);
-         correcto = correcto && posicion > anterior && posicion > 30 && posicion < tamano - 30;
-         anterior = posicion;
-      }
-   }
-   CHECK(correcto);
-}
-
-// Verifica el tamaño de la letra: límite inferior 8, límite superior 22, limitado por el ancho
-// (144 * 10 / 72 = 20) y limitado por el alto (45 / 3 = 15).
-TEST_CASE("Menu_tamanoLetra_limites")
-{
-   CHECK(Menu::tamanoLetra(10, 500, 10) == 8);
-   CHECK(Menu::tamanoLetra(0, 0, 10) == 8);
-   CHECK(Menu::tamanoLetra(2000, 2000, 10) == 22);
-   CHECK(Menu::tamanoLetra(144, 500, 10) == 20);
-   CHECK(Menu::tamanoLetra(2000, 45, 10) == 15);
 }

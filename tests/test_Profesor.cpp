@@ -386,8 +386,8 @@ TEST_CASE("Profesor_mostrar_conFranjas")
       impreso = captura.texto();
    }
    CHECK(impreso == "Cédula: 1710034065 | Nombre: Juan Pérez\n"
-                    "  07:00 - 09:00 | Aula: A-101\n"
-                    "  09:00 - 11:00 | Aula: B-202\n");
+                    "  07:00 - 09:00 | Aula: A-101 | sin NRC\n"
+                    "  09:00 - 11:00 | Aula: B-202 | sin NRC\n");
    delete p;
 }
 

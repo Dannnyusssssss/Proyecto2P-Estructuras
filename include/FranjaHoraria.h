@@ -34,6 +34,12 @@ public:
    // quien llama no debe hacer delete de ellos.
    FranjaHoraria(Hora * horaInicio, Hora* horaFinal, std::string aula, std::string cedulaProfesor);
 
+   // Agregado en el hito 20 (decisión 59): igual que el anterior, con el NRC de la clase.
+   // El constructor anterior se conserva y deja el NRC vacío («sin NRC»). No valida el NRC:
+   // eso lo hace SistemaAsistencia::agregarFranja con Validador::validarNRC.
+   FranjaHoraria(Hora * horaInicio, Hora* horaFinal, std::string aula, std::string cedulaProfesor,
+                 std::string nrc);
+
    // Libera horaInicio y horaFinal.
    ~FranjaHoraria() override;
 
@@ -68,6 +74,12 @@ public:
    // Reemplaza la cédula del profesor. Cambia también la clave de la franja.
    void setCedulaProfesor(std::string newCedulaProfesor);
 
+   // Agregado en el hito 20 (decisión 59): devuelve el NRC de la clase, o "" si no tiene.
+   std::string getNrc(void) const;
+
+   // Agregado en el hito 20 (decisión 59): reemplaza el NRC ("" lo deja sin NRC).
+   void setNrc(std::string newNrc);
+
    // Devuelve true si horaInicio <= hora <= horaInicio + 10 minutos (extremos incluidos).
    // Devuelve false si hora o horaInicio son nullptr. Solo consulta hora: no la libera.
    bool puedeRegistrarEntrada(Hora* hora) const;
@@ -80,8 +92,8 @@ public:
    // Si no hay hora de inicio devuelve "cedulaProfesor-".
    std::string getClave(void) const override;
 
-   // Imprime "HH:MM - HH:MM | Aula: <aula>" y un salto de línea.
-   // Si falta alguna hora, en su lugar imprime "--:--".
+   // Imprime "HH:MM - HH:MM | Aula: <aula> | NRC: <nrc>" y un salto de línea; si no tiene NRC,
+   // termina en "| sin NRC". Si falta alguna hora, en su lugar imprime "--:--".
    void mostrar(void) const override;
 
 protected:
@@ -90,6 +102,7 @@ private:
    Hora* horaFinal;             // hora en que termina la clase (la franja es su dueña)
    std::string aula;            // aula donde se dicta la clase (ej. "A-101")
    std::string cedulaProfesor;  // cédula del profesor al que pertenece la franja
+   std::string nrc;             // agregado (decisión 59): NRC de la clase, 5 dígitos, o "" si no tiene
 
 
 };

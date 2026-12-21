@@ -75,9 +75,11 @@ public:
    bool registrarSalida(std::string cedula, std::string fecha, Hora* hora);
 
    // Muestra todas las asistencias, o "No hay asistencias registradas." si no hay ninguna.
+   // Desde el paso 40 (decisión 61) salen ordenadas por fecha y hora de inicio de la franja (Shellsort).
    void mostrarAsistencias(void) const;
 
    // Muestra las asistencias de esa cédula, o un mensaje si no tiene ninguna.
+   // Desde el paso 40 (decisión 61) salen ordenadas por fecha y hora de inicio de la franja (Shellsort).
    void mostrarAsistenciaProfesor(std::string cedula) const;
 
    // Agregado al modelo (decisión 10, aprobada en la Fase 11): muestra cada profesor con
@@ -137,28 +139,32 @@ public:
    // mensaje si no hay franjas asignadas.
    void mostrarHashAulas(void) const;
 
-   // --- Grafo de profesores y aulas (decisiones 38 y 53) ---
+   // --- Grafo de profesores, NRC y aulas (decisiones 38, 53 y 60) ---
    // El grafo no se guarda: cada consulta lo arma con las franjas de ese momento y lo libera.
-   // Las aulas se buscan sin distinguir mayúsculas.
+   // Las aulas se buscan sin distinguir mayúsculas. Un NRC se busca escribiendo sus 5 dígitos
+   // ("12345") o el nombre de su vértice ("NRC 12345").
 
    // Muestra la matriz de adyacencia, el grafo con ramas y cuántos grupos separados hay, o un mensaje
    // si no hay profesores. ramasUnicode elige entre ├── y los caracteres ASCII.
    void mostrarGrafo(bool ramasUnicode = true) const;
 
-   // Llena el grafo recibido (vacío) con un vértice por profesor y por aula, y una arista por cada franja
-   // asignada. Quien llama es dueño del grafo. El menú lo usa para dibujarlo en la ventana (decisión 51).
+   // Llena el grafo recibido (vacío) con un vértice por profesor, por NRC ("NRC 12345") y por aula. Cada
+   // franja con NRC da las aristas profesor–NRC y NRC–aula; una franja sin NRC (líneas antiguas) no crea
+   // vértice NRC y une directamente al profesor con el aula (decisión 60). Nada se inventa: todo sale de
+   // las franjas. Quien llama es dueño del grafo. El menú lo usa para dibujarlo en la ventana.
    void construirGrafo(Grafo* grafo) const;
 
-   // Recorrido en anchura desde una cédula o un aula: nombres separados por ", ", o "" si no existe.
+   // Recorrido en anchura desde una cédula, un NRC o un aula: nombres separados por ", ", o "" si no existe.
+   // Desde un aula muestra a quién afecta cerrarla: sus NRC, sus profesores y lo que se conecta con ellos.
    std::string bfsGrafo(std::string origen) const;
 
-   // Recorrido en profundidad desde una cédula o un aula, con el mismo formato.
+   // Recorrido en profundidad desde una cédula, un NRC o un aula, con el mismo formato.
    std::string dfsGrafo(std::string origen) const;
 
-   // Camino más corto entre dos cédulas o aulas ("a -> b -> c"), o "" si no hay.
+   // Camino más corto entre dos cédulas, NRC o aulas ("a -> b -> c"), o "" si no hay.
    std::string caminoGrafo(std::string origen, std::string destino) const;
 
-   // Devuelve cuántos grupos de profesores y aulas no comparten nada entre sí.
+   // Devuelve cuántos grupos de profesores, NRC y aulas no comparten nada entre sí.
    int gruposGrafo(void) const;
 
    // --- Consultas para explicar un rechazo (decisión 50) ---
@@ -167,6 +173,17 @@ public:
 
    // Devuelve true si el profesor tiene al menos una franja asignada.
    bool tieneFranjas(std::string cedula) const;
+
+   // Agregado en el paso 37b (decisión 62): devuelve true si el profesor ya tiene la franja que empieza
+   // a horaInicio (HH:MM). Con una cédula no registrada o una hora que no es de ninguna franja suya
+   // devuelve false. Solo consulta: el menú la usa para avisar apenas se elige la franja.
+   bool tieneFranja(std::string cedula, std::string horaInicio) const;
+
+   // Agregado en el hito 20 (decisiones 59 y 62): indica si algún profesor ya tiene una franja con ese
+   // NRC. Si lo tiene devuelve true y deja en cedula la de ese profesor; si no, devuelve false y no cambia
+   // cedula. Con un NRC vacío devuelve false (las franjas sin NRC no cuentan). Solo consulta: el menú la
+   // usa para avisar apenas se escribe el NRC, y agregarFranja para rechazar el de otro profesor.
+   bool nrcAsignado(std::string nrc, std::string& cedula) const;
 
    // Devuelve true si a esa hora está abierta la ventana de entrada de una franja del profesor y deja
    // en horaInicio el inicio de esa franja (HH:MM). Si no, devuelve false y no cambia horaInicio.
@@ -214,10 +231,10 @@ private:
    // porque Validador::validarAula solo acepta letras sin tildes, números y guion.
    bool mismaAula(std::string a, std::string b) const;
 
-   // Método privado auxiliar (decisión 37): devuelve una copia del aula con las letras de la
-   // 'a' a la 'z' pasadas a mayúscula ("lab3" -> "LAB3"), para que el hash cerrado trate igual
-   // a A-101 y a-101. Conversión manual, sin <cctype> (regla 8).
-   std::string enMayusculas(std::string aula) const;
+   // Método privado auxiliar (paso 39): convierte lo que escribió el usuario en el nombre de un vértice del
+   // grafo. Cinco dígitos son un NRC ("12345" -> "NRC 12345") si ese vértice existe; si no, se toma como
+   // cédula o aula, en mayúsculas ("a-101" -> "A-101"). Solo consulta el grafo recibido.
+   std::string verticeDe(const Grafo* grafo, std::string texto) const;
 
 
 };

@@ -254,3 +254,143 @@ TEST_CASE("Grafo_imprimir_ramasUnicodeYAscii")
                   "0926687856\n    (sin conexiones)\n");
    delete grafo;
 }
+
+// ---------------------------------------------------------------------
+// Datos para la ventana (hito 20, decisión 54)
+// ---------------------------------------------------------------------
+
+// Verifica que un grafo vacío no tenga aristas y que obtenerNombres y obtenerAristas no escriban nada
+// (los arreglos conservan su valor inicial).
+TEST_CASE("Grafo_datosVentana_grafoVacio")
+{
+   Grafo* grafo = new Grafo();
+   std::string nombre[1] = {"sin tocar"};
+   int origen[1] = {-5};
+   int destino[1] = {-5};
+   grafo->obtenerNombres(nombre);
+   grafo->obtenerAristas(origen, destino);
+   CHECK(grafo->contarAristas() == 0);
+   CHECK(nombre[0] == "sin tocar");
+   CHECK(origen[0] == -5);
+   CHECK(destino[0] == -5);
+   delete grafo;
+}
+
+// Verifica que obtenerNombres copie los nombres en el orden de los índices.
+TEST_CASE("Grafo_obtenerNombres_ordenDeIndices")
+{
+   Grafo* grafo = new Grafo();
+   grafo->agregarVertice("1710034065");
+   grafo->agregarVertice("A-101");
+   grafo->agregarVertice("LAB3");
+   std::string* nombres = new std::string[3];
+   grafo->obtenerNombres(nombres);
+   CHECK(*(nombres + 0) == "1710034065");
+   CHECK(*(nombres + 1) == "A-101");
+   CHECK(*(nombres + 2) == "LAB3");
+   delete[] nombres;
+   delete grafo;
+}
+
+// Verifica que cada arista se cuente y se copie una sola vez aunque la matriz la marque en las dos
+// casillas simétricas, con el índice menor como origen, y que un vértice aislado no agregue aristas.
+// Aristas: 1710–A-101 (0,1), 1710–LAB3 (0,2), 0926–LAB3 (3,2) que sale como (2,3). 0104 queda aislado.
+TEST_CASE("Grafo_contarYObtenerAristas_unaVezCadaUna")
+{
+   Grafo* grafo = new Grafo();
+   grafo->agregarVertice("1710034065");
+   grafo->agregarVertice("A-101");
+   grafo->agregarVertice("LAB3");
+   grafo->agregarVertice("0926687856");
+   grafo->agregarVertice("0104553219");
+   grafo->agregarArista("1710034065", "A-101");
+   grafo->agregarArista("1710034065", "LAB3");
+   grafo->agregarArista("0926687856", "LAB3");
+   grafo->agregarArista("LAB3", "0926687856");   // repetida al revés: no crea otra arista
+
+   int total = grafo->contarAristas();
+   REQUIRE(total == 3);
+   int* origenes = new int[total];
+   int* destinos = new int[total];
+   grafo->obtenerAristas(origenes, destinos);
+   // Se recorren por filas: primero las de 0, luego las de 2
+   CHECK(*(origenes + 0) == 0);
+   CHECK(*(destinos + 0) == 1);
+   CHECK(*(origenes + 1) == 0);
+   CHECK(*(destinos + 1) == 2);
+   CHECK(*(origenes + 2) == 2);
+   CHECK(*(destinos + 2) == 3);
+   delete[] origenes;
+   delete[] destinos;
+   delete grafo;
+}
+
+// ---------------------------------------------------------------------
+// Grupos y niveles para la ventana interactiva (paso 39)
+// ---------------------------------------------------------------------
+
+// Verifica obtenerGrupos: Juan, Ana, Luis y sus aulas (índices 0 a 5) forman el grupo 0, que es el primero
+// que encuentra el DFS; Rosa y A-102 (6 y 7) el grupo 1. Un vértice aislado nuevo es el grupo 2.
+TEST_CASE("Grafo_obtenerGrupos_numeraPorOrden")
+{
+   Grafo* grafo = DatosGrafo::crear();
+   grafo->agregarVertice("C-301");
+   int grupos[9];
+   grafo->obtenerGrupos(grupos);
+   bool primerGrupo = true;
+   for (int i = 0; i < 6; i++)
+   {
+      primerGrupo = primerGrupo && *(grupos + i) == 0;
+   }
+   CHECK(primerGrupo);
+   CHECK(*(grupos + 6) == 1);
+   CHECK(*(grupos + 7) == 1);
+   CHECK(*(grupos + 8) == 2);
+   delete grafo;
+}
+
+// Verifica que con el grafo vacío obtenerGrupos no escriba nada.
+TEST_CASE("Grafo_obtenerGrupos_vacio")
+{
+   Grafo* grafo = new Grafo();
+   int grupos[1] = {-5};
+   grafo->obtenerGrupos(grupos);
+   CHECK(grupos[0] == -5);
+   delete grafo;
+}
+
+// Verifica obtenerNiveles desde LAB3 (índice 2): LAB3 nivel 0; Juan y Ana nivel 1; A-101 y B-201 nivel 2;
+// Luis nivel 3; Rosa y A-102 no se alcanzan (-1). Son los niveles que pintaría la ventana.
+TEST_CASE("Grafo_obtenerNiveles_desdeLab3")
+{
+   Grafo* grafo = DatosGrafo::crear();
+   int niveles[8];
+   grafo->obtenerNiveles(2, niveles);
+   CHECK(*(niveles + 2) == 0);
+   CHECK(*(niveles + 0) == 1);
+   CHECK(*(niveles + 3) == 1);
+   CHECK(*(niveles + 1) == 2);
+   CHECK(*(niveles + 4) == 2);
+   CHECK(*(niveles + 5) == 3);
+   CHECK(*(niveles + 6) == -1);
+   CHECK(*(niveles + 7) == -1);
+   delete grafo;
+}
+
+// Verifica los límites de obtenerNiveles: un origen negativo o fuera de rango deja todos en -1, y un vértice
+// aislado solo se alcanza a sí mismo.
+TEST_CASE("Grafo_obtenerNiveles_origenInvalidoYAislado")
+{
+   Grafo* grafo = DatosGrafo::crear();
+   int niveles[9];
+   grafo->obtenerNiveles(-1, niveles);
+   CHECK(*(niveles + 0) == -1);
+   CHECK(*(niveles + 7) == -1);
+   grafo->obtenerNiveles(8, niveles);
+   CHECK(*(niveles + 2) == -1);
+   grafo->agregarVertice("C-301");
+   grafo->obtenerNiveles(8, niveles);
+   CHECK(*(niveles + 8) == 0);
+   CHECK(*(niveles + 0) == -1);
+   delete grafo;
+}

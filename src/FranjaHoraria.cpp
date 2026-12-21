@@ -21,7 +21,7 @@
 // Franja vacía: los punteros se dejan en nullptr para que el destructor pueda hacer
 // delete sin riesgo (delete de nullptr no hace nada).
 FranjaHoraria::FranjaHoraria()
-   : horaInicio(nullptr), horaFinal(nullptr), aula(""), cedulaProfesor("")
+   : horaInicio(nullptr), horaFinal(nullptr), aula(""), cedulaProfesor(""), nrc("")
 {
 }
 
@@ -38,7 +38,16 @@ FranjaHoraria::FranjaHoraria()
 
 // Se guardan los MISMOS punteros recibidos (sin new): desde aquí la franja es su dueña.
 FranjaHoraria::FranjaHoraria(Hora * horaInicio, Hora* horaFinal, std::string aula, std::string cedulaProfesor)
-   : horaInicio(horaInicio), horaFinal(horaFinal), aula(aula), cedulaProfesor(cedulaProfesor)
+   : horaInicio(horaInicio), horaFinal(horaFinal), aula(aula), cedulaProfesor(cedulaProfesor), nrc("")
+{
+   // Constructor de antes del NRC: la franja queda «sin NRC»
+}
+
+// Agregado en el hito 20 (decisión 59).
+// Igual que el anterior (se queda con las dos horas, sin copiarlas) y además guarda el NRC.
+FranjaHoraria::FranjaHoraria(Hora * horaInicio, Hora* horaFinal, std::string aula, std::string cedulaProfesor,
+                             std::string nrc)
+   : horaInicio(horaInicio), horaFinal(horaFinal), aula(aula), cedulaProfesor(cedulaProfesor), nrc(nrc)
 {
 }
 
@@ -173,6 +182,20 @@ void FranjaHoraria::setCedulaProfesor(std::string newCedulaProfesor)
    cedulaProfesor = newCedulaProfesor;
 }
 
+// Agregado en el hito 20 (decisión 59).
+// Devuelve el NRC guardado ("" si la franja no tiene).
+std::string FranjaHoraria::getNrc(void) const
+{
+   return nrc;
+}
+
+// Agregado en el hito 20 (decisión 59).
+// Reemplaza el NRC; no lo valida (lo hace SistemaAsistencia antes de aceptar la franja).
+void FranjaHoraria::setNrc(std::string newNrc)
+{
+   nrc = newNrc;
+}
+
 ////////////////////////////////////////////////////////////////////////
 // Name:       FranjaHoraria::puedeRegistrarEntrada(Hora* hora)
 // Purpose:    Implementation of FranjaHoraria::puedeRegistrarEntrada()
@@ -254,11 +277,13 @@ std::string FranjaHoraria::getClave(void) const
 // Return:     void
 ////////////////////////////////////////////////////////////////////////
 
-// Imprime el horario y el aula en una línea.
+// Imprime el horario, el aula y el NRC en una línea.
 void FranjaHoraria::mostrar(void) const
 {
    // Si falta una hora se muestra "--:--" en lugar de acceder a un puntero nulo
    std::string inicio = (horaInicio != nullptr) ? horaInicio->toString() : "--:--";
    std::string fin = (horaFinal != nullptr) ? horaFinal->toString() : "--:--";
-   std::cout << inicio << " - " << fin << " | Aula: " << aula << std::endl;
+   // Las franjas cargadas de líneas antiguas no tienen NRC: se indica con «sin NRC» (decisión 59)
+   std::string textoNrc = nrc.empty() ? "sin NRC" : "NRC: " + nrc;
+   std::cout << inicio << " - " << fin << " | Aula: " << aula << " | " << textoNrc << std::endl;
 }

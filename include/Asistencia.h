@@ -91,7 +91,7 @@ public:
    // Si el estado no es 1 (no hay entrada o ya está completa) o hora es nullptr, no cambia nada.
    void registrarSalida(Hora* hora);
 
-   // Devuelve la clave "cedula-fecha-HH:MM" (ej. "1710034065-2026-11-03-07:00").
+   // Devuelve la clave "cedula-fecha-HH:MM" (ej. "1710034065-2026-11-10-07:00").
    // Si no hay hora de franja devuelve "cedula-fecha-".
    std::string getClave(void) const override;
 

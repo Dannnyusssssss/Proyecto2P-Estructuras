@@ -50,7 +50,8 @@ public:
    // Devuelve cuántas casillas se revisaron en la última operación (insertar, buscar o quitar).
    int getSondeos(void) const;
 
-   // Muestra cada casilla ocupada con su clave, su valor y su casilla ideal, y al final la
+   // Muestra cada casilla ocupada con su clave, su valor y «(en su casilla)» o «(calculada: NN, se movió por
+   // colisión)» si el sondeo la movió, y al final la
    // lista de casillas libres (vacías o borradas).
    void mostrar(void) const;
 

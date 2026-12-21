@@ -137,7 +137,7 @@ bool Validador::validarHora(std::string horaIngresada)
 bool Validador::validarFecha(std::string fecha)
 {
    // Paso 1 - Formato: 4 dígitos, guion, 2 dígitos, guion, 2 dígitos.
-   // Acepta "2026-11-03". Rechaza "03-11-2026" (orden invertido), "2026/11/03",
+   // Acepta "2026-11-10". Rechaza "03-11-2026" (orden invertido), "2026/11/03",
    // "2026-1-3" (sin ceros a la izquierda) y el texto vacío.
    static const std::regex formato(R"(^\d{4}-\d{2}-\d{2}$)");
    if (!std::regex_match(fecha, formato))
@@ -205,6 +205,33 @@ bool Validador::validarAula(std::string aula)
    // Rechaza vacío, espacios ("A 101"), símbolos ("!"), guion al inicio o al final y "--".
    static const std::regex patron(R"(^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$)");
    return std::regex_match(aula, patron);
+}
+
+// Agregado en la decisión 37 (antes en SistemaAsistencia; movido a Validador antes del paso 40).
+// Recorre la copia del aula y pasa cada minúscula a mayúscula.
+std::string Validador::enMayusculas(std::string aula)
+{
+   for (std::string::size_type i = 0; i < aula.length(); i++)
+   {
+      // En ASCII las minúsculas están 32 posiciones después de las mayúsculas;
+      // números y guiones no se tocan
+      if (aula[i] >= 'a' && aula[i] <= 'z')
+      {
+         aula[i] = aula[i] - ('a' - 'A');
+      }
+   }
+   return aula;   // se modificó la copia recibida por valor, no el aula original
+}
+
+// Agregado en el hito 20 (decisión 59).
+// Valida el NRC de una clase.
+bool Validador::validarNRC(std::string nrc)
+{
+   // Exactamente 5 dígitos, de principio (^) a fin ($).
+   // Acepta "12345" y "01234" (el NRC es un código, así que el cero inicial vale).
+   // Rechaza "1234" y "123456" (otra cantidad), "12a45" (letras), " 12345" (espacios) y el texto vacío.
+   static const std::regex patron(R"(^\d{5}$)");
+   return std::regex_match(nrc, patron);
 }
 
 ////////////////////////////////////////////////////////////////////////
@@ -297,7 +324,7 @@ bool Validador::esFinDeSemana(std::string fecha)
 // Return:     bool
 ////////////////////////////////////////////////////////////////////////
 
-// Valida una línea de registros.txt (decisión 42). Primero la regex revisa la forma de la línea
+// Valida una línea de registros.txt en el formato nuevo (decisión 56) o en el anterior (decisión 42). Primero la regex revisa la forma de la línea
 // y separa cada valor en un grupo; después cada valor pasa por su propio validador, para que una
 // línea editada a mano con una cédula o una fecha falsa también se rechace.
 bool Validador::validarLineaRegistro(std::string linea)
@@ -320,11 +347,58 @@ bool Validador::validarLineaRegistro(std::string linea)
       R"(^\d{4,6} \| FRANJA *\| cedula=(\d{10}) \| inicio=(07|09|11|13|15|17|19):00 \| aula=([^|\s]+)$)");
 
    // ENTRADA y SALIDA: cédula, fecha y hora (las dos se revisan después con sus validadores).
-   // Acepta "0003 | ENTRADA  | cedula=1710034065 | fecha=2026-11-03 | hora=07:04".
+   // Acepta "0003 | ENTRADA  | cedula=1710034065 | fecha=2026-11-10 | hora=07:04".
    static const std::regex asistencia(
       R"(^\d{4,6} \| (?:ENTRADA|SALIDA) *\| cedula=(\d{10}) \| fecha=([^|\s]+) \| hora=([^|\s]+)$)");
 
+   // --- Formato nuevo (decisión 56): tipos con nombres legibles y "cédula=" con tilde ---
+   // En ASIGNAR CLASE, MARCAR ENTRADA y MARCAR SALIDA, después de la cédula puede venir el nombre del profesor
+   // entre paréntesis: " (Danny Sivinta)". Es solo para leer: se acepta cualquier texto sin "|" ni paréntesis
+   // y no se usa al cargar. El grupo (?: ...)? lo hace opcional sin crear un grupo de captura.
+
+   // NUEVO PROFESOR: igual que PROFESOR. Acepta
+   // "0001 | NUEVO PROFESOR | cédula=1728771138 | nombre=Danny | apellido=Sivinta".
+   static const std::regex nuevoProfesor(
+      R"(^\d{4,6} \| NUEVO PROFESOR *\| cédula=(\d{10}) \| nombre=([^|]+) \| apellido=([^|]+)$)");
+
+   // ASIGNAR CLASE: cédula, horario "inicio-fin" de uno de los 7 bloques, aula y, al final, el NRC
+   // opcional de 5 dígitos (decisión 59). Acepta
+   // "0002 | ASIGNAR CLASE  | cédula=1728771138 (Danny Sivinta) | horario=07:00-09:00 | aula=A-101 | nrc=12345"
+   // y la misma línea sin "| nrc=..." (las líneas guardadas antes del NRC se cargan con NRC vacío).
+   // Rechaza "horario=08:00-10:00" (no es un bloque) y "nrc=1234" (no son 5 dígitos).
+   // Que el fin sea el inicio + 2 se revisa después.
+   static const std::regex asignarClase(
+      R"(^\d{4,6} \| ASIGNAR CLASE *\| cédula=(\d{10})(?: \([^|()]+\))? \| )"
+      R"(horario=(07|09|11|13|15|17|19):00-(\d{2}):00 \| aula=([^|\s]+)(?: \| nrc=\d{5})?$)");
+
+   // MARCAR ENTRADA y MARCAR SALIDA: cédula, fecha y hora. Acepta
+   // "0003 | MARCAR ENTRADA | cédula=1728771138 (Danny Sivinta) | fecha=2026-12-18 | hora=07:01".
+   static const std::regex marcar(
+      R"(^\d{4,6} \| MARCAR (?:ENTRADA|SALIDA) *\| cédula=(\d{10})(?: \([^|()]+\))? \| )"
+      R"(fecha=([^|\s]+) \| hora=([^|\s]+)$)");
+
    std::smatch grupos;   // los valores que la regex separó: grupos[1], grupos[2], grupos[3]
+
+   // Formato nuevo: los mismos validadores que el anterior
+   if (std::regex_match(linea, grupos, nuevoProfesor))
+   {
+      return validarCedula(grupos[1].str()) && validarNombre(grupos[2].str())
+          && validarNombre(grupos[3].str());
+   }
+   if (std::regex_match(linea, grupos, asignarClase))
+   {
+      // La franja dura exactamente 2 horas: "07:00-09:00" sí, "07:00-11:00" no (aritmética, no regex)
+      int inicio = std::stoi(grupos[2].str());
+      int fin = std::stoi(grupos[3].str());
+      return validarCedula(grupos[1].str()) && fin == inicio + 2 && validarAula(grupos[4].str());
+   }
+   if (std::regex_match(linea, grupos, marcar))
+   {
+      return validarCedula(grupos[1].str()) && validarFecha(grupos[2].str())
+          && validarHora(grupos[3].str());
+   }
+
+   // --- Formato anterior (decisión 42): se sigue cargando, pero ya no se escribe ---
 
    // Línea de profesor: la cédula debe ser real y el nombre y apellido, nombres válidos
    if (std::regex_match(linea, grupos, profesor))

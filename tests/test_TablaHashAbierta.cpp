@@ -46,8 +46,8 @@ TEST_CASE("TablaHashAbierta_constructor_vacia")
    CHECK(tabla->getCapacidad() == 11);
    CHECK(tabla->getCantidad() == 0);
    CHECK(tabla->factorCarga() == doctest::Approx(0.0));
-   CHECK(tabla->buscar("1710034065-2026-11-03-07:00") == nullptr);
-   CHECK_FALSE(tabla->quitar("1710034065-2026-11-03-07:00"));
+   CHECK(tabla->buscar("1710034065-2026-11-10-07:00") == nullptr);
+   CHECK_FALSE(tabla->quitar("1710034065-2026-11-10-07:00"));
    delete tabla;
 }
 
@@ -66,8 +66,8 @@ TEST_CASE("TablaHashAbierta_constructor_capacidadInvalida")
 TEST_CASE("TablaHashAbierta_funcionHash_valoresConocidos")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   CHECK(tabla->funcionHash("1710034065-2026-11-03-07:00") == 3);
-   CHECK(tabla->funcionHash("0926687856-2026-11-03-07:00") == 0);
+   CHECK(tabla->funcionHash("1710034065-2026-11-10-07:00") == 2);
+   CHECK(tabla->funcionHash("0926687856-2026-11-10-07:00") == 10);
    CHECK(tabla->funcionHash("") == 0);   // límite: sin letras el valor se queda en 0
    delete tabla;
 }
@@ -76,7 +76,7 @@ TEST_CASE("TablaHashAbierta_funcionHash_valoresConocidos")
 TEST_CASE("TablaHashAbierta_funcionHash_dentroDelRango")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   std::string claves[5] = {"1710034065-2026-11-03-07:00", "a", "zzzzzzzzzzzzzzzzzzzz", "Ñañez", "0"};
+   std::string claves[5] = {"1710034065-2026-11-10-07:00", "a", "zzzzzzzzzzzzzzzzzzzz", "Ñañez", "0"};
    for (int i = 0; i < 5; i++)
    {
       int posicion = tabla->funcionHash(*(claves + i));
@@ -94,10 +94,10 @@ TEST_CASE("TablaHashAbierta_funcionHash_dentroDelRango")
 TEST_CASE("TablaHashAbierta_insertar_yBuscar")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   ElementoPrueba* elemento = new ElementoPrueba("1710034065-2026-11-03-07:00");
+   ElementoPrueba* elemento = new ElementoPrueba("1710034065-2026-11-10-07:00");
    CHECK(tabla->insertar(elemento));
    CHECK(tabla->getCantidad() == 1);
-   CHECK(tabla->buscar("1710034065-2026-11-03-07:00") == elemento);
+   CHECK(tabla->buscar("1710034065-2026-11-10-07:00") == elemento);
    CHECK(tabla->buscar("1710034065-2026-11-04-07:00") == nullptr);   // otra fecha
    delete tabla;
    delete elemento;
@@ -116,12 +116,12 @@ TEST_CASE("TablaHashAbierta_insertar_nulo")
 TEST_CASE("TablaHashAbierta_insertar_duplicado")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   ElementoPrueba* primero = new ElementoPrueba("1710034065-2026-11-03-07:00");
-   ElementoPrueba* repetido = new ElementoPrueba("1710034065-2026-11-03-07:00");
+   ElementoPrueba* primero = new ElementoPrueba("1710034065-2026-11-10-07:00");
+   ElementoPrueba* repetido = new ElementoPrueba("1710034065-2026-11-10-07:00");
    CHECK(tabla->insertar(primero));
    CHECK_FALSE(tabla->insertar(repetido));
    CHECK(tabla->getCantidad() == 1);
-   CHECK(tabla->buscar("1710034065-2026-11-03-07:00") == primero);
+   CHECK(tabla->buscar("1710034065-2026-11-10-07:00") == primero);
    delete tabla;
    delete primero;
    delete repetido;
@@ -131,15 +131,15 @@ TEST_CASE("TablaHashAbierta_insertar_duplicado")
 // Colisiones y quitar
 // ---------------------------------------------------------------------
 
-// Verifica una colisión: las dos claves caen en la cubeta 3, quedan en la misma cadena
+// Verifica una colisión: las dos claves caen en la cubeta 2, quedan en la misma cadena
 // (la última insertada es la cabeza) y ambas se encuentran.
 TEST_CASE("TablaHashAbierta_colision_ambasSeEncuentran")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   ElementoPrueba* primera = new ElementoPrueba("1710034065-2026-11-03-07:00");
-   ElementoPrueba* segunda = new ElementoPrueba("0502341175-2026-11-03-09:00");
-   CHECK(tabla->funcionHash(primera->getClave()) == 3);
-   CHECK(tabla->funcionHash(segunda->getClave()) == 3);
+   ElementoPrueba* primera = new ElementoPrueba("1710034065-2026-11-10-07:00");
+   ElementoPrueba* segunda = new ElementoPrueba("0502341175-2026-11-10-09:00");
+   CHECK(tabla->funcionHash(primera->getClave()) == 2);
+   CHECK(tabla->funcionHash(segunda->getClave()) == 2);
    tabla->insertar(primera);
    tabla->insertar(segunda);
    CHECK(tabla->buscar(primera->getClave()) == primera);
@@ -152,7 +152,7 @@ TEST_CASE("TablaHashAbierta_colision_ambasSeEncuentran")
       impreso = captura.texto();
    }
    // La segunda se insertó al inicio de la cadena, así que aparece primero
-   CHECK(impreso.find("[03] -> 0502341175-2026-11-03-09:00 -> 1710034065-2026-11-03-07:00\n")
+   CHECK(impreso.find("[02] -> 0502341175-2026-11-10-09:00 -> 1710034065-2026-11-10-07:00\n")
          != std::string::npos);
    CHECK(impreso.find("[00] ·\n") != std::string::npos);   // cubeta vacía
    delete tabla;
@@ -164,14 +164,14 @@ TEST_CASE("TablaHashAbierta_colision_ambasSeEncuentran")
 TEST_CASE("TablaHashAbierta_quitar_cabezaConColision")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   ElementoPrueba* primera = new ElementoPrueba("1710034065-2026-11-03-07:00");
-   ElementoPrueba* segunda = new ElementoPrueba("0502341175-2026-11-03-09:00");
+   ElementoPrueba* primera = new ElementoPrueba("1710034065-2026-11-10-07:00");
+   ElementoPrueba* segunda = new ElementoPrueba("0502341175-2026-11-10-09:00");
    tabla->insertar(primera);
    tabla->insertar(segunda);   // queda como cabeza
-   CHECK(tabla->quitar("0502341175-2026-11-03-09:00"));
+   CHECK(tabla->quitar("0502341175-2026-11-10-09:00"));
    CHECK(tabla->getCantidad() == 1);
-   CHECK(tabla->buscar("0502341175-2026-11-03-09:00") == nullptr);
-   CHECK(tabla->buscar("1710034065-2026-11-03-07:00") == primera);
+   CHECK(tabla->buscar("0502341175-2026-11-10-09:00") == nullptr);
+   CHECK(tabla->buscar("1710034065-2026-11-10-07:00") == primera);
    delete tabla;
    delete primera;
    delete segunda;
@@ -181,13 +181,13 @@ TEST_CASE("TablaHashAbierta_quitar_cabezaConColision")
 TEST_CASE("TablaHashAbierta_quitar_finalConColision")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   ElementoPrueba* primera = new ElementoPrueba("1710034065-2026-11-03-07:00");
-   ElementoPrueba* segunda = new ElementoPrueba("0502341175-2026-11-03-09:00");
+   ElementoPrueba* primera = new ElementoPrueba("1710034065-2026-11-10-07:00");
+   ElementoPrueba* segunda = new ElementoPrueba("0502341175-2026-11-10-09:00");
    tabla->insertar(primera);   // queda al final de la cadena
    tabla->insertar(segunda);
-   CHECK(tabla->quitar("1710034065-2026-11-03-07:00"));
-   CHECK(tabla->buscar("1710034065-2026-11-03-07:00") == nullptr);
-   CHECK(tabla->buscar("0502341175-2026-11-03-09:00") == segunda);
+   CHECK(tabla->quitar("1710034065-2026-11-10-07:00"));
+   CHECK(tabla->buscar("1710034065-2026-11-10-07:00") == nullptr);
+   CHECK(tabla->buscar("0502341175-2026-11-10-09:00") == segunda);
    delete tabla;
    delete primera;
    delete segunda;
@@ -221,9 +221,9 @@ TEST_CASE("TablaHashAbierta_quitar_medio")
 TEST_CASE("TablaHashAbierta_quitar_inexistente")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   ElementoPrueba* elemento = new ElementoPrueba("1710034065-2026-11-03-07:00");
+   ElementoPrueba* elemento = new ElementoPrueba("1710034065-2026-11-10-07:00");
    tabla->insertar(elemento);
-   CHECK_FALSE(tabla->quitar("0926687856-2026-11-03-07:00"));
+   CHECK_FALSE(tabla->quitar("0926687856-2026-11-10-07:00"));
    CHECK(tabla->getCantidad() == 1);
    delete tabla;
    delete elemento;
@@ -233,10 +233,10 @@ TEST_CASE("TablaHashAbierta_quitar_inexistente")
 TEST_CASE("TablaHashAbierta_quitar_noLiberaDato")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   ElementoPrueba* elemento = new ElementoPrueba("1710034065-2026-11-03-07:00");
+   ElementoPrueba* elemento = new ElementoPrueba("1710034065-2026-11-10-07:00");
    tabla->insertar(elemento);
    int vivosAntes = ElementoPrueba::getVivos();
-   tabla->quitar("1710034065-2026-11-03-07:00");
+   tabla->quitar("1710034065-2026-11-10-07:00");
    CHECK(ElementoPrueba::getVivos() == vivosAntes);
    delete tabla;
    delete elemento;
@@ -250,9 +250,9 @@ TEST_CASE("TablaHashAbierta_quitar_noLiberaDato")
 TEST_CASE("TablaHashAbierta_factorCarga_tresElementos")
 {
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
-   ElementoPrueba* a = new ElementoPrueba("1710034065-2026-11-03-07:00");
-   ElementoPrueba* b = new ElementoPrueba("0926687856-2026-11-03-07:00");
-   ElementoPrueba* c = new ElementoPrueba("0502341175-2026-11-03-09:00");
+   ElementoPrueba* a = new ElementoPrueba("1710034065-2026-11-10-07:00");
+   ElementoPrueba* b = new ElementoPrueba("0926687856-2026-11-10-07:00");
+   ElementoPrueba* c = new ElementoPrueba("0502341175-2026-11-10-09:00");
    tabla->insertar(a);
    tabla->insertar(b);
    tabla->insertar(c);
@@ -266,8 +266,8 @@ TEST_CASE("TablaHashAbierta_factorCarga_tresElementos")
 // Verifica que destruir la tabla con cadenas no libere los datos (índice sin dueño).
 TEST_CASE("TablaHashAbierta_destructor_noLiberaDatos")
 {
-   ElementoPrueba* a = new ElementoPrueba("1710034065-2026-11-03-07:00");
-   ElementoPrueba* b = new ElementoPrueba("0502341175-2026-11-03-09:00");
+   ElementoPrueba* a = new ElementoPrueba("1710034065-2026-11-10-07:00");
+   ElementoPrueba* b = new ElementoPrueba("0502341175-2026-11-10-09:00");
    int vivosAntes = ElementoPrueba::getVivos();
    TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
    tabla->insertar(a);

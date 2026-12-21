@@ -12,6 +12,8 @@
 #include "Asistencia.h"
 #include "SistemaAsistencia.h"
 #include "Validador.h"
+#include "Feriados.h"
+#include "Ordenamiento.h"
 #include <iostream>
 
 ////////////////////////////////////////////////////////////////////////
@@ -138,6 +140,28 @@ bool SistemaAsistencia::agregarFranja(std::string cedula, FranjaHoraria* fra)
       return false;
    }
 
+   // Paso 38b: el aula se guarda siempre en mayúsculas ("a-101" -> "A-101"), así se muestra igual en
+   // los listados venga del menú o de una línea antigua de registros.txt. Se hace aquí porque todas las
+   // franjas pasan por este método. Si la franja se rechaza más abajo, quien llamó la recibe con el aula
+   // ya en mayúsculas, lo cual no cambia nada (es la misma aula, decisión 25)
+   fra->setAula(Validador::enMayusculas(fra->getAula()));
+
+   // NRC (decisión 59): una franja sin NRC (vacío) se acepta, como las cargadas de líneas antiguas.
+   // Si tiene, debe ser de 5 dígitos y no pertenecer a otro profesor; el mismo profesor sí puede
+   // repetirlo en otra franja (la misma materia en otro horario)
+   if (!fra->getNrc().empty())
+   {
+      if (!Validador::validarNRC(fra->getNrc()))
+      {
+         return false;   // formato inválido: quien llamó conserva fra (decisión 4)
+      }
+      std::string duenoNrc;   // nrcAsignado deja aquí la cédula del profesor que ya usa ese NRC
+      if (nrcAsignado(fra->getNrc(), duenoNrc) && duenoNrc != cedula)
+      {
+         return false;   // el NRC es de otro profesor: quien llamó conserva fra (decisión 4)
+      }
+   }
+
    // Aula ocupada (decisión 25): un aula no puede tener a dos profesores distintos en la
    // misma franja. Se revisa aquí porque el sistema es el único que ve a todos los profesores
    int inicioNueva = fra->getHoraInicio()->getTotalMinutos();   // inicio de la franja nueva en minutos
@@ -179,7 +203,7 @@ bool SistemaAsistencia::agregarFranja(std::string cedula, FranjaHoraria* fra)
    // Si se rechazó, no se toca ningún índice
    if (aceptada)
    {
-      hashAulas->insertar(enMayusculas(fra->getAula()) + "#" + fra->getHoraInicio()->toString(), cedula);
+      hashAulas->insertar(Validador::enMayusculas(fra->getAula()) + "#" + fra->getHoraInicio()->toString(), cedula);
    }
    return aceptada;
 }
@@ -196,7 +220,7 @@ bool SistemaAsistencia::agregarFranja(std::string cedula, FranjaHoraria* fra)
 
 // Registra la entrada si la hora cae en la ventana de entrada de alguna franja del profesor
 // y todavía no existe la asistencia de esa franja y esa fecha.
-// Devuelve false sin crear nada si la fecha cae en sábado o domingo.
+// Devuelve false sin crear nada si la fecha cae en sábado, domingo o feriado nacional.
 bool SistemaAsistencia::registrarEntrada(std::string cedula, std::string fecha, Hora* hora)
 {
    // La fecha debe ser AAAA-MM-DD y existir en el calendario; sin hora no hay nada que comparar
@@ -208,6 +232,13 @@ bool SistemaAsistencia::registrarEntrada(std::string cedula, std::string fecha, 
    // Sábados y domingos no hay clases: se rechaza antes de buscar o crear cualquier asistencia,
    // así el rechazo no deja nada a medias. La fecha llega como parámetro (no se lee el reloj)
    if (Validador::esFinDeSemana(fecha))
+   {
+      return false;
+   }
+
+   // Decisión 58: en un feriado nacional tampoco hay clases. Mismo lugar que el fin de semana,
+   // antes de crear nada, así el rechazo no deja ninguna asistencia a medias
+   if (Feriados::esFeriado(fecha))
    {
       return false;
    }
@@ -262,7 +293,7 @@ bool SistemaAsistencia::registrarEntrada(std::string cedula, std::string fecha, 
 
 // Registra la salida si la hora cae en la ventana de salida de alguna franja del profesor
 // y en esa franja y fecha ya se registró la entrada.
-// Devuelve false sin modificar nada si la fecha cae en sábado o domingo.
+// Devuelve false sin modificar nada si la fecha cae en sábado, domingo o feriado nacional.
 bool SistemaAsistencia::registrarSalida(std::string cedula, std::string fecha, Hora* hora)
 {
    // La fecha debe ser AAAA-MM-DD y existir en el calendario; sin hora no hay nada que comparar
@@ -274,6 +305,12 @@ bool SistemaAsistencia::registrarSalida(std::string cedula, std::string fecha, H
    // Sábados y domingos no hay clases: se rechaza antes de buscar la asistencia,
    // así ninguna asistencia cambia de estado. La fecha llega como parámetro (no se lee el reloj)
    if (Validador::esFinDeSemana(fecha))
+   {
+      return false;
+   }
+
+   // Decisión 58: en un feriado nacional tampoco se registra la salida; ninguna asistencia cambia
+   if (Feriados::esFeriado(fecha))
    {
       return false;
    }
@@ -331,7 +368,22 @@ void SistemaAsistencia::mostrarAsistencias(void) const
       std::cout << "No hay asistencias registradas." << std::endl;
       return;
    }
-   asistencias->mostrarTodos();
+
+   // Decisión 61: se muestran ordenadas por fecha y hora de inicio de la franja. Se copia cada puntero en un
+   // arreglo dinámico (la lista sigue siendo la dueña de las asistencias), Shellsort ordena el arreglo y,
+   // después de mostrarlas, se libera solo el arreglo, nunca las asistencias (índice sin dueño, decisión 32)
+   int total = asistencias->getTamanio();
+   Asistencia** arreglo = new Asistencia*[total];
+   for (int i = 0; i < total; i++)
+   {
+      *(arreglo + i) = asistencias->obtener(i);
+   }
+   Ordenamiento::shellsort(arreglo, total);
+   for (int i = 0; i < total; i++)
+   {
+      (*(arreglo + i))->mostrar();
+   }
+   delete[] arreglo;   // solo el arreglo de punteros
 }
 
 ////////////////////////////////////////////////////////////////////////
@@ -345,19 +397,28 @@ void SistemaAsistencia::mostrarAsistencias(void) const
 // Recorre las asistencias y muestra solo las de esa cédula.
 void SistemaAsistencia::mostrarAsistenciaProfesor(std::string cedula) const
 {
-   bool encontro = false;   // indica si se mostró al menos una asistencia
-
+   // Decisión 61: primero se juntan en un arreglo dinámico solo las asistencias de esa cédula, después Shellsort
+   // las ordena por fecha y hora de inicio de la franja, y al final se libera el arreglo (no las asistencias).
    // Se recorre con getTamanio() y obtener(i), métodos de la interfaz IListaDoble
    // (getCabeza/getCola existen solo para las pruebas de la lista, decisión 16)
+   Asistencia** arreglo = new Asistencia*[asistencias->getTamanio()];   // a lo sumo todas son de esa cédula
+   int cantidad = 0;   // cuántas son de esa cédula
    for (int i = 0; i < asistencias->getTamanio(); i++)
    {
       Asistencia* asistencia = asistencias->obtener(i);
       if (asistencia->getCedulaProfesor() == cedula)
       {
-         asistencia->mostrar();
-         encontro = true;
+         *(arreglo + cantidad) = asistencia;   // solo se guarda el puntero
+         cantidad++;
       }
    }
+   Ordenamiento::shellsort(arreglo, cantidad);
+   for (int i = 0; i < cantidad; i++)
+   {
+      (*(arreglo + i))->mostrar();
+   }
+   bool encontro = cantidad > 0;   // indica si se mostró al menos una asistencia
+   delete[] arreglo;               // solo el arreglo de punteros
 
    if (!encontro)
    {
@@ -534,7 +595,7 @@ bool SistemaAsistencia::buscarBinaria(std::string cedula, int& comparaciones) co
 // solo se revisa la cadena de una cubeta, no todas las asistencias.
 bool SistemaAsistencia::existeAsistencia(std::string cedula, std::string fecha, std::string horaInicio) const
 {
-   std::string clave = cedula + "-" + fecha + "-" + horaInicio;   // ej. 1710034065-2026-11-03-07:00
+   std::string clave = cedula + "-" + fecha + "-" + horaInicio;   // ej. 1710034065-2026-11-10-07:00
    return hashAsistencias->buscar(clave) != nullptr;
 }
 
@@ -559,7 +620,7 @@ void SistemaAsistencia::mostrarHashAsistencias(void) const
 bool SistemaAsistencia::aulaOcupada(std::string aula, std::string horaInicio, std::string& cedula) const
 {
    // buscar solo cambia cedula si encuentra la clave
-   return hashAulas->buscar(enMayusculas(aula) + "#" + horaInicio, cedula);
+   return hashAulas->buscar(Validador::enMayusculas(aula) + "#" + horaInicio, cedula);
 }
 
 // Agregado en la ampliación (decisión 37).
@@ -575,10 +636,13 @@ void SistemaAsistencia::mostrarHashAulas(void) const
    std::cout << "Aulas ocupadas: " << hashAulas->getCantidad()
              << " | Casillas: " << hashAulas->getCapacidad()
              << " | Factor de carga: " << hashAulas->factorCarga() << std::endl;
+   // Explicación para quien lee la tabla (paso 34b)
+   std::cout << "Cada aula a una hora se guarda en la casilla que calcula la función hash; "
+                "si está ocupada, pasa a la siguiente libre (sondeo lineal)" << std::endl;
    hashAulas->mostrar();
 }
 
-// Agregado en la ampliación (decisión 38).
+// Agregado en la ampliación (decisión 38; NRC en el paso 39, decisión 60).
 // Todo sale de los datos del sistema: no se inventa ningún vértice ni conexión.
 void SistemaAsistencia::construirGrafo(Grafo* grafo) const
 {
@@ -592,7 +656,7 @@ void SistemaAsistencia::construirGrafo(Grafo* grafo) const
       for (int j = 0; j < franjas->getTamanio(); j++)
       {
          // En mayúsculas, para que Lab3 y lab3 sean el mismo vértice (decisión 25)
-         std::string aula = enMayusculas(franjas->obtener(j)->getAula());
+         std::string aula = Validador::enMayusculas(franjas->obtener(j)->getAula());
 
          // validarAula permite un aula formada solo por dígitos. Si coincidiera con una cédula válida, el
          // aula y ese profesor serían un mismo vértice; el prefijo los mantiene separados
@@ -600,8 +664,24 @@ void SistemaAsistencia::construirGrafo(Grafo* grafo) const
          {
             aula = "AULA-" + aula;
          }
-         grafo->agregarVertice(aula);          // si ya existe, no se repite
-         grafo->agregarArista(cedula, aula);   // la franja conecta al profesor con el aula
+         grafo->agregarVertice(aula);   // si ya existe, no se repite
+
+         // Decisión 60: la franja une profesor -> NRC -> aula. El vértice lleva "NRC " delante y un espacio,
+         // que ninguna cédula ni aula puede tener (validarAula no acepta espacios), así nunca se confunden
+         std::string nrc = franjas->obtener(j)->getNrc();
+         if (!nrc.empty())
+         {
+            std::string verticeNrc = "NRC " + nrc;
+            grafo->agregarVertice(verticeNrc);            // un mismo NRC en varias franjas es un solo vértice
+            grafo->agregarArista(cedula, verticeNrc);     // el profesor dicta ese NRC
+            grafo->agregarArista(verticeNrc, aula);       // ese NRC se dicta en esa aula
+         }
+         else
+         {
+            // Franja sin NRC (cargada de una línea antigua): no hay vértice NRC, así que el profesor se une
+            // directo con el aula para no perder la conexión
+            grafo->agregarArista(cedula, aula);
+         }
       }
    }
 }
@@ -617,21 +697,22 @@ void SistemaAsistencia::mostrarGrafo(bool ramasUnicode) const
    }
    Grafo* grafo = new Grafo();
    construirGrafo(grafo);
-   std::cout << "Matriz de adyacencia (1 = el profesor da clase en esa aula):" << std::endl;
+   std::cout << "Matriz de adyacencia (1 = conectados: profesor y su NRC, NRC y su aula; "
+                "profesor y aula si la clase no tiene NRC):" << std::endl;
    grafo->mostrarMatriz();
-   std::cout << "Grafo de profesores y aulas (cada vértice con sus conexiones):" << std::endl;
+   std::cout << "Grafo de profesores, NRC y aulas (cada vértice con sus conexiones):" << std::endl;
    grafo->imprimir(ramasUnicode);
-   std::cout << "Grupos que no comparten aulas: " << grafo->contarGrupos() << std::endl;
+   std::cout << "Grupos que no comparten NRC ni aulas: " << grafo->contarGrupos() << std::endl;
    delete grafo;
 }
 
 // Agregado en la ampliación (decisión 38).
-// Pasar el origen a mayúsculas solo afecta a las aulas: una cédula no tiene letras.
+// verticeDe reconoce un NRC y pasa las aulas a mayúsculas (una cédula no tiene letras).
 std::string SistemaAsistencia::bfsGrafo(std::string origen) const
 {
    Grafo* grafo = new Grafo();
    construirGrafo(grafo);
-   std::string texto = grafo->bfs(enMayusculas(origen));
+   std::string texto = grafo->bfs(verticeDe(grafo, origen));
    delete grafo;
    return texto;
 }
@@ -641,7 +722,7 @@ std::string SistemaAsistencia::dfsGrafo(std::string origen) const
 {
    Grafo* grafo = new Grafo();
    construirGrafo(grafo);
-   std::string texto = grafo->dfs(enMayusculas(origen));
+   std::string texto = grafo->dfs(verticeDe(grafo, origen));
    delete grafo;
    return texto;
 }
@@ -651,7 +732,7 @@ std::string SistemaAsistencia::caminoGrafo(std::string origen, std::string desti
 {
    Grafo* grafo = new Grafo();
    construirGrafo(grafo);
-   std::string texto = grafo->camino(enMayusculas(origen), enMayusculas(destino));
+   std::string texto = grafo->camino(verticeDe(grafo, origen), verticeDe(grafo, destino));
    delete grafo;
    return texto;
 }
@@ -672,6 +753,46 @@ bool SistemaAsistencia::tieneFranjas(std::string cedula) const
 {
    Profesor* profesor = arbolProfesores->buscar(cedula);   // sigue siendo de la lista: no se libera
    return profesor != nullptr && !profesor->getFranjas()->estaVacia();
+}
+
+// Agregado en el paso 37b (decisión 62).
+// Busca al profesor en el árbol y luego la franja en su lista por la clave cedula-HH:MM (sección 4),
+// la misma con la que Profesor::agregarFranja reconoce una franja duplicada.
+bool SistemaAsistencia::tieneFranja(std::string cedula, std::string horaInicio) const
+{
+   Profesor* profesor = arbolProfesores->buscar(cedula);   // sigue siendo de la lista: no se libera
+   if (profesor == nullptr)
+   {
+      return false;   // sin profesor no hay franjas que revisar
+   }
+   // buscar devuelve nullptr si la clave no está; la franja sigue siendo del profesor
+   return profesor->getFranjas()->buscar(cedula + "-" + horaInicio) != nullptr;
+}
+
+// Agregado en el hito 20 (decisiones 59 y 62).
+// Recorre los profesores y sus franjas, igual que la comprobación del aula (decisión 25), y se detiene
+// en la primera franja con ese NRC. Un NRC tiene un solo profesor, así que no hace falta seguir.
+bool SistemaAsistencia::nrcAsignado(std::string nrc, std::string& cedula) const
+{
+   // Las franjas sin NRC no pertenecen a nadie: un NRC vacío nunca está asignado
+   if (nrc.empty())
+   {
+      return false;
+   }
+   for (int i = 0; i < profesores->getTamanio(); i++)
+   {
+      Profesor* profesor = profesores->obtener(i);   // solo se consulta: la lista sigue siendo su dueña
+      ListaDoble<FranjaHoraria>* franjas = profesor->getFranjas();
+      for (int j = 0; j < franjas->getTamanio(); j++)
+      {
+         if (franjas->obtener(j)->getNrc() == nrc)
+         {
+            cedula = profesor->getCedula();   // se informa quién lo tiene
+            return true;
+         }
+      }
+   }
+   return false;   // nadie lo tiene: cedula queda como estaba
 }
 
 // Agregado en la ampliación (decisión 50).
@@ -748,8 +869,8 @@ bool SistemaAsistencia::tieneSalidaPendiente(std::string cedula, std::string fec
 std::string SistemaAsistencia::proximaVentana(std::string cedula, std::string fecha, Hora* hora, bool entrada) const
 {
    Profesor* profesor = arbolProfesores->buscar(cedula);
-   // Sin profesor, sin hora o en fin de semana no hay ninguna ventana que ofrecer
-   if (profesor == nullptr || hora == nullptr || Validador::esFinDeSemana(fecha))
+   // Sin profesor, sin hora, en fin de semana o en feriado nacional (decisión 58) no hay ninguna ventana que ofrecer
+   if (profesor == nullptr || hora == nullptr || Validador::esFinDeSemana(fecha) || Feriados::esFeriado(fecha))
    {
       return "";
    }
@@ -827,18 +948,14 @@ bool SistemaAsistencia::mismaAula(std::string a, std::string b) const
    return true;
 }
 
-// Método privado auxiliar (decisión 37).
-// Recorre la copia del aula y pasa cada minúscula a mayúscula, igual que mismaAula.
-std::string SistemaAsistencia::enMayusculas(std::string aula) const
+// Método privado auxiliar (paso 39).
+// Primero prueba el NRC y, si no existe ese vértice (por ejemplo, un aula llamada "12345"), el texto tal cual.
+std::string SistemaAsistencia::verticeDe(const Grafo* grafo, std::string texto) const
 {
-   for (std::string::size_type i = 0; i < aula.length(); i++)
+   if (Validador::validarNRC(texto) && grafo->indiceDe("NRC " + texto) != -1)
    {
-      // En ASCII las minúsculas están 32 posiciones después de las mayúsculas;
-      // números y guiones no se tocan
-      if (aula[i] >= 'a' && aula[i] <= 'z')
-      {
-         aula[i] = aula[i] - ('a' - 'A');
-      }
+      return "NRC " + texto;
    }
-   return aula;   // se modificó la copia recibida por valor, no el aula original
+   return Validador::enMayusculas(texto);   // "nrc 12345" también queda como "NRC 12345"
 }
+

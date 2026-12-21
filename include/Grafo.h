@@ -51,6 +51,19 @@ public:
    // Devuelve cuántos vértices hay.
    int getCantidad(void) const;
 
+   // Agregado en el hito 20 (decisión 54): copian los datos que necesita la ventana, para que no tenga
+   // que conocer el grafo.
+
+   // Copia el nombre de cada vértice en salida, que debe tener lugar para getCantidad() textos.
+   void obtenerNombres(std::string* salida) const;
+
+   // Devuelve cuántas aristas hay (cada conexión se cuenta una vez, aunque la matriz la marque dos).
+   int contarAristas(void) const;
+
+   // Copia cada arista como el par (origenes[k], destinos[k]) de índices de vértices, con origen menor
+   // que destino. Los arreglos deben tener lugar para contarAristas() pares.
+   void obtenerAristas(int* origenes, int* destinos) const;
+
    // Recorrido en anchura (por niveles): primero los vecinos del origen, luego los vecinos de ellos.
    // Devuelve los nombres separados por ", ", o "" si el origen no existe.
    std::string bfs(std::string origen) const;
@@ -65,6 +78,18 @@ public:
 
    // Devuelve cuántos grupos separados hay (componentes conexas). Un vértice aislado es un grupo.
    int contarGrupos(void) const;
+
+   // Agregado en el paso 39 (decisión 60): deja en grupos el número de grupo de cada vértice (0, 1, 2...,
+   // en el orden en que el recorrido en profundidad los encuentra). Dos vértices tienen el mismo número
+   // si están conectados. grupos es de quien llama y debe tener lugar para getCantidad() enteros.
+   // La ventana lo usa para pintar cada grupo de un color.
+   void obtenerGrupos(int* grupos) const;
+
+   // Agregado en el paso 39 (decisión 60): deja en niveles a cuántas aristas está cada vértice del vértice
+   // origen (posición en el grafo), según el recorrido en anchura: 0 el origen, 1 sus vecinos, etc., y -1
+   // los que no se alcanzan. Con un origen fuera de rango todos quedan en -1. niveles es de quien llama
+   // y debe tener lugar para getCantidad() enteros. La ventana lo usa para resaltar lo que alcanza el BFS.
+   void obtenerNiveles(int origen, int* niveles) const;
 
    // Muestra la matriz de adyacencia con el número y el nombre de cada vértice.
    void mostrarMatriz(void) const;
@@ -98,6 +123,10 @@ private:
    // Parte recursiva del recorrido en profundidad: marca el vértice, agrega su nombre al texto y
    // sigue por cada vecino que no se haya visitado.
    void dfsRecursivo(int vertice, bool* visitado, std::string& texto) const;
+
+   // Agregado en el paso 39: recorrido en profundidad que pone el número grupo a cada vértice que alcanza
+   // desde vertice. Un -1 en grupos indica que el vértice todavía no se visitó.
+   void marcarGrupo(int vertice, int grupo, int* grupos) const;
 
 
 };

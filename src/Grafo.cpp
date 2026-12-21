@@ -111,6 +111,51 @@ int Grafo::getCantidad(void) const
    return cantidad;
 }
 
+// Agregado en el hito 20 (decisión 54): copia los nombres en el mismo orden de los índices.
+void Grafo::obtenerNombres(std::string* salida) const
+{
+   for (int i = 0; i < cantidad; i++)
+   {
+      *(salida + i) = *(nombres + i);
+   }
+}
+
+// Agregado en el hito 20 (decisión 54). Solo se recorre la mitad de arriba de la matriz (j > i):
+// como es simétrica, cada arista aparece ahí una sola vez.
+int Grafo::contarAristas(void) const
+{
+   int total = 0;
+   for (int i = 0; i < cantidad; i++)
+   {
+      for (int j = i + 1; j < cantidad; j++)
+      {
+         if (*(*(matriz + i) + j) == 1)
+         {
+            total++;
+         }
+      }
+   }
+   return total;
+}
+
+// Agregado en el hito 20 (decisión 54). Mismo recorrido que contarAristas, guardando cada par.
+void Grafo::obtenerAristas(int* origenes, int* destinos) const
+{
+   int k = 0;   // próxima posición libre de los arreglos
+   for (int i = 0; i < cantidad; i++)
+   {
+      for (int j = i + 1; j < cantidad; j++)
+      {
+         if (*(*(matriz + i) + j) == 1)
+         {
+            *(origenes + k) = i;
+            *(destinos + k) = j;
+            k++;
+         }
+      }
+   }
+}
+
 // Une los nombres en el orden en que los visita el recorrido por niveles.
 std::string Grafo::bfs(std::string origen) const
 {
@@ -213,6 +258,56 @@ int Grafo::contarGrupos(void) const
    }
    delete[] visitado;
    return grupos;
+}
+
+// Agregado en el paso 39 (decisión 60).
+// Igual que contarGrupos, pero en lugar de solo contar, anota en cada vértice el grupo al que pertenece.
+void Grafo::obtenerGrupos(int* grupos) const
+{
+   for (int i = 0; i < cantidad; i++)
+   {
+      *(grupos + i) = -1;   // -1 = todavía sin grupo (sin visitar)
+   }
+   int grupo = 0;   // número del próximo grupo
+   for (int i = 0; i < cantidad; i++)
+   {
+      // Un vértice sin grupo empieza uno nuevo: el recorrido en profundidad marca a todos sus conectados
+      if (*(grupos + i) == -1)
+      {
+         marcarGrupo(i, grupo, grupos);
+         grupo++;
+      }
+   }
+}
+
+// Agregado en el paso 39 (decisión 60).
+// El recorrido por niveles visita primero a los más cercanos, así que el nivel de cada vértice es el de
+// quien lo descubrió más uno (el arreglo previo dice quién fue).
+void Grafo::obtenerNiveles(int origen, int* niveles) const
+{
+   for (int i = 0; i < cantidad; i++)
+   {
+      *(niveles + i) = -1;   // -1 = no se alcanza
+   }
+   if (origen < 0 || origen >= cantidad)
+   {
+      return;   // origen inexistente: nadie se alcanza
+   }
+
+   int* orden = new int[cantidad];
+   int* previo = new int[cantidad];
+   int visitados = recorrerAnchura(origen, orden, previo);
+
+   *(niveles + origen) = 0;   // el origen está a 0 aristas de sí mismo
+   // En el orden de visita, el que descubrió a un vértice siempre aparece antes que él,
+   // así que su nivel ya está calculado cuando se lo necesita
+   for (int k = 1; k < visitados; k++)
+   {
+      int vertice = *(orden + k);
+      *(niveles + vertice) = *(niveles + *(previo + vertice)) + 1;
+   }
+   delete[] orden;
+   delete[] previo;
 }
 
 // Las columnas se numeran en lugar de llevar el nombre, porque una cédula es muy ancha.
@@ -392,6 +487,19 @@ int Grafo::recorrerAnchura(int origen, int* orden, int* previo) const
    }
    delete[] visitado;
    return visitados;
+}
+
+// Agregado en el paso 39. Igual que dfsRecursivo: las llamadas recursivas hacen de pila.
+void Grafo::marcarGrupo(int vertice, int grupo, int* grupos) const
+{
+   *(grupos + vertice) = grupo;   // marcado: ya pertenece a este grupo
+   for (int j = 0; j < cantidad; j++)
+   {
+      if (existeArista(vertice, j) && *(grupos + j) == -1)
+      {
+         marcarGrupo(j, grupo, grupos);
+      }
+   }
 }
 
 // Las llamadas recursivas hacen de pila: al acabar los vecinos de uno se vuelve al anterior.

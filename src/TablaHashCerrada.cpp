@@ -119,8 +119,8 @@ int TablaHashCerrada::getSondeos(void) const
    return sondeos;
 }
 
-// Muestra solo las casillas ocupadas (con su casilla ideal, para ver dónde hubo colisiones)
-// y al final las libres.
+// Muestra solo las casillas ocupadas y al final las libres. Para cada clave dice si quedó en la casilla
+// que calculó la función hash o si el sondeo lineal la movió por una colisión (paso 34b).
 void TablaHashCerrada::mostrar(void) const
 {
    for (int i = 0; i < capacidad; i++)
@@ -128,9 +128,19 @@ void TablaHashCerrada::mostrar(void) const
       if (*(estados + i) == OCUPADA)
       {
          std::cout << "[" << std::setw(2) << std::setfill('0') << i << "] "
-                   << *(claves + i) << " -> " << *(valores + i)
-                   << " (ideal " << std::setw(2) << std::setfill('0') << funcionHash(*(claves + i)) << ")"
-                   << std::setfill(' ') << std::endl;
+                   << *(claves + i) << " -> " << *(valores + i);
+         int calculada = funcionHash(*(claves + i));   // casilla donde la función hash quería guardarla
+         if (calculada == i)
+         {
+            std::cout << " (en su casilla)";
+         }
+         else
+         {
+            // Estaba ocupada: el sondeo avanzó de una en una hasta esta casilla libre
+            std::cout << " (calculada: " << std::setw(2) << std::setfill('0') << calculada
+                      << ", se movió por colisión)";
+         }
+         std::cout << std::setfill(' ') << std::endl;
       }
    }
    std::cout << "Casillas libres:";

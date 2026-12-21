@@ -391,7 +391,7 @@ TEST_CASE("FranjaHoraria_getClave_sinHoraInicio")
 // mostrar
 // ---------------------------------------------------------------------
 
-// Verifica el formato acordado: "HH:MM - HH:MM | Aula: <aula>".
+// Verifica el formato acordado: "HH:MM - HH:MM | Aula: <aula> | sin NRC" (franja creada sin NRC, decisión 59).
 TEST_CASE("FranjaHoraria_mostrar_formato")
 {
    FranjaHoraria* franja = ConsultaFranja::crear("07:00", "09:00");
@@ -401,7 +401,7 @@ TEST_CASE("FranjaHoraria_mostrar_formato")
       franja->mostrar();
       impreso = captura.texto();
    }
-   CHECK(impreso == "07:00 - 09:00 | Aula: A-101\n");
+   CHECK(impreso == "07:00 - 09:00 | Aula: A-101 | sin NRC\n");
    delete franja;
 }
 
@@ -415,7 +415,7 @@ TEST_CASE("FranjaHoraria_mostrar_vacia")
       franja->mostrar();
       impreso = captura.texto();
    }
-   CHECK(impreso == "--:-- - --:-- | Aula: \n");
+   CHECK(impreso == "--:-- - --:-- | Aula:  | sin NRC\n");
    delete franja;
 }
 
@@ -430,4 +430,56 @@ TEST_CASE("FranjaHoraria_interfaces_polimorfismo")
    IIdentificable* identificable = ConsultaFranja::crear("11:00", "13:00");
    CHECK(identificable->getClave() == "1710034065-11:00");
    delete identificable;
+}
+
+// ---------------------------------------------------------------------
+// NRC (decisión 59)
+// ---------------------------------------------------------------------
+
+// Verifica que los dos constructores anteriores dejen la franja sin NRC (""), para no romper el código
+// que ya los usa.
+TEST_CASE("FranjaHoraria_nrc_constructoresAnteriores")
+{
+   FranjaHoraria* vacia = new FranjaHoraria();
+   FranjaHoraria* sinNrc = new FranjaHoraria(new Hora(7, 0), new Hora(9, 0), "A-101", "1710034065");
+   CHECK(vacia->getNrc() == "");
+   CHECK(sinNrc->getNrc() == "");
+   delete vacia;
+   delete sinNrc;
+}
+
+// Verifica que el constructor con NRC lo guarde junto con los demás datos, y que la clave no cambie
+// (la franja se sigue identificando por cédula y hora de inicio).
+TEST_CASE("FranjaHoraria_nrc_constructorConNrc")
+{
+   FranjaHoraria* franja = new FranjaHoraria(new Hora(7, 0), new Hora(9, 0), "A-101", "1710034065", "12345");
+   CHECK(franja->getNrc() == "12345");
+   CHECK(franja->getAula() == "A-101");
+   CHECK(franja->getClave() == "1710034065-07:00");
+   delete franja;
+}
+
+// Verifica setNrc: reemplaza el NRC y con "" la deja sin NRC.
+TEST_CASE("FranjaHoraria_setNrc_reemplazaYVacia")
+{
+   FranjaHoraria* franja = new FranjaHoraria(new Hora(7, 0), new Hora(9, 0), "A-101", "1710034065", "12345");
+   franja->setNrc("54321");
+   CHECK(franja->getNrc() == "54321");
+   franja->setNrc("");
+   CHECK(franja->getNrc() == "");
+   delete franja;
+}
+
+// Verifica que mostrar agregue "| NRC: <nrc>" cuando la franja tiene NRC.
+TEST_CASE("FranjaHoraria_mostrar_conNrc")
+{
+   FranjaHoraria* franja = new FranjaHoraria(new Hora(7, 0), new Hora(9, 0), "A-101", "1710034065", "12345");
+   std::string impreso;
+   {
+      CapturaSalidaFranja captura;
+      franja->mostrar();
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "07:00 - 09:00 | Aula: A-101 | NRC: 12345\n");
+   delete franja;
 }

@@ -151,12 +151,12 @@ TEST_CASE("TablaHashCerrada_insertar_colisionesCasillas")
       tabla->mostrar();
       impreso = captura.texto();
    }
-   CHECK(impreso == "[00] A-101#07:00 -> 1710034065 (ideal 00)\n"
-                    "[03] LAB3#09:00 -> 1710034065 (ideal 03)\n"
-                    "[04] B-201#07:00 -> 0926687856 (ideal 04)\n"
-                    "[05] A-102#09:00 -> 0502341175 (ideal 04)\n"
-                    "[06] LAB2#09:00 -> 0104553219 (ideal 05)\n"
-                    "[08] LAB3#07:00 -> 0926687856 (ideal 08)\n"
+   CHECK(impreso == "[00] A-101#07:00 -> 1710034065 (en su casilla)\n"
+                    "[03] LAB3#09:00 -> 1710034065 (en su casilla)\n"
+                    "[04] B-201#07:00 -> 0926687856 (en su casilla)\n"
+                    "[05] A-102#09:00 -> 0502341175 (calculada: 04, se movió por colisión)\n"
+                    "[06] LAB2#09:00 -> 0104553219 (calculada: 05, se movió por colisión)\n"
+                    "[08] LAB3#07:00 -> 0926687856 (en su casilla)\n"
                     "Casillas libres: 01 02 07 09 10\n");
    delete tabla;
 }
@@ -178,7 +178,8 @@ TEST_CASE("TablaHashCerrada_insertar_sondeoDaLaVuelta")
       tabla->mostrar();
       impreso = captura.texto();
    }
-   CHECK(impreso == "[00] e -> y (ideal 02)\n[02] b -> x (ideal 02)\nCasillas libres: 01\n");
+   CHECK(impreso == "[00] e -> y (calculada: 02, se movió por colisión)\n[02] b -> x (en su casilla)\n"
+                    "Casillas libres: 01\n");
    delete tabla;
 }
 

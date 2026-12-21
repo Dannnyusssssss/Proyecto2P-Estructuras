@@ -15,11 +15,11 @@
 class AyudaAsistencia
 {
 public:
-   // Crea la asistencia de 1710034065 el 2026-11-03 para la franja que empieza en "HH:MM".
+   // Crea la asistencia de 1710034065 el 2026-11-10 para la franja que empieza en "HH:MM".
    static Asistencia* crear(std::string inicioFranja)
    {
       Hora* inicio = new Hora(inicioFranja);
-      Asistencia* asistencia = new Asistencia("1710034065", "2026-11-03", inicio);
+      Asistencia* asistencia = new Asistencia("1710034065", "2026-11-10", inicio);
       delete inicio;   // la asistencia guardó una copia, la original se puede liberar
       return asistencia;
    }
@@ -87,7 +87,7 @@ TEST_CASE("Asistencia_constructorParametros_valido")
 {
    Asistencia* a = AyudaAsistencia::crear("07:00");
    CHECK(a->getCedulaProfesor() == "1710034065");
-   CHECK(a->getFecha() == "2026-11-03");
+   CHECK(a->getFecha() == "2026-11-10");
    REQUIRE(a->getHoraInicioFranja() != nullptr);
    CHECK(a->getHoraInicioFranja()->toString() == "07:00");
    CHECK(a->getHoraEntrada() == nullptr);
@@ -100,7 +100,7 @@ TEST_CASE("Asistencia_constructorParametros_valido")
 TEST_CASE("Asistencia_constructorParametros_copiaHoraFranja")
 {
    Hora* original = new Hora(9, 0);
-   Asistencia* a = new Asistencia("1710034065", "2026-11-03", original);
+   Asistencia* a = new Asistencia("1710034065", "2026-11-10", original);
    CHECK(a->getHoraInicioFranja() != original);
    CHECK(a->getHoraInicioFranja()->getTotalMinutos() == original->getTotalMinutos());
    delete original;                                        // la original es de la prueba
@@ -111,7 +111,7 @@ TEST_CASE("Asistencia_constructorParametros_copiaHoraFranja")
 // Verifica que con hora de franja nullptr la asistencia quede sin hora de franja, sin fallar.
 TEST_CASE("Asistencia_constructorParametros_horaFranjaNula")
 {
-   Asistencia* a = new Asistencia("1710034065", "2026-11-03", nullptr);
+   Asistencia* a = new Asistencia("1710034065", "2026-11-10", nullptr);
    CHECK(a->getHoraInicioFranja() == nullptr);
    CHECK(a->estaSinRegistro() == true);
    delete a;
@@ -350,7 +350,7 @@ TEST_CASE("Asistencia_setHoraSalida_nulo")
 TEST_CASE("Asistencia_getClave_formato")
 {
    Asistencia* a = AyudaAsistencia::crear("07:00");
-   CHECK(a->getClave() == "1710034065-2026-11-03-07:00");
+   CHECK(a->getClave() == "1710034065-2026-11-10-07:00");
    delete a;
 }
 
@@ -360,7 +360,7 @@ TEST_CASE("Asistencia_getClave_franjasDistintas")
    Asistencia* a = AyudaAsistencia::crear("07:00");
    Asistencia* b = AyudaAsistencia::crear("09:00");
    CHECK(a->getClave() != b->getClave());
-   CHECK(b->getClave() == "1710034065-2026-11-03-09:00");
+   CHECK(b->getClave() == "1710034065-2026-11-10-09:00");
    delete a;
    delete b;
 }
@@ -371,15 +371,15 @@ TEST_CASE("Asistencia_getClave_noCambiaConRegistros")
    Asistencia* a = AyudaAsistencia::crear("07:00");
    AyudaAsistencia::entrada(a, "07:05");
    AyudaAsistencia::salida(a, "09:05");
-   CHECK(a->getClave() == "1710034065-2026-11-03-07:00");
+   CHECK(a->getClave() == "1710034065-2026-11-10-07:00");
    delete a;
 }
 
 // Verifica la clave sin hora de franja: "cedula-fecha-".
 TEST_CASE("Asistencia_getClave_sinHoraFranja")
 {
-   Asistencia* a = new Asistencia("1710034065", "2026-11-03", nullptr);
-   CHECK(a->getClave() == "1710034065-2026-11-03-");
+   Asistencia* a = new Asistencia("1710034065", "2026-11-10", nullptr);
+   CHECK(a->getClave() == "1710034065-2026-11-10-");
    delete a;
 }
 
@@ -397,7 +397,7 @@ TEST_CASE("Asistencia_mostrar_sinRegistro")
       a->mostrar();
       impreso = captura.texto();
    }
-   CHECK(impreso == "2026-11-03 | Cédula: 1710034065 | Franja: 07:00 | Entrada: --:-- | "
+   CHECK(impreso == "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: --:-- | "
                     "Salida: --:-- | Estado: Sin registro\n");
    delete a;
 }
@@ -413,7 +413,7 @@ TEST_CASE("Asistencia_mostrar_entradaRegistrada")
       a->mostrar();
       impreso = captura.texto();
    }
-   CHECK(impreso == "2026-11-03 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+   CHECK(impreso == "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
                     "Salida: --:-- | Estado: Entrada registrada\n");
    delete a;
 }
@@ -430,7 +430,7 @@ TEST_CASE("Asistencia_mostrar_completa")
       a->mostrar();
       impreso = captura.texto();
    }
-   CHECK(impreso == "2026-11-03 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+   CHECK(impreso == "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
                     "Salida: 09:03 | Estado: Completa\n");
    delete a;
 }
@@ -461,6 +461,6 @@ TEST_CASE("Asistencia_interfaces_polimorfismo")
    AyudaAsistencia::entrada(a, "11:00");
    AyudaAsistencia::salida(a, "13:10");
    IIdentificable* identificable = a;
-   CHECK(identificable->getClave() == "1710034065-2026-11-03-11:00");
+   CHECK(identificable->getClave() == "1710034065-2026-11-10-11:00");
    CHECK_NOTHROW(delete identificable);
 }

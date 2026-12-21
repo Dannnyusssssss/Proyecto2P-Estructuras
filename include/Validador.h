@@ -44,6 +44,17 @@ public:
    // Devuelve false si está vacía o tiene espacios u otros símbolos.
    static bool validarAula(std::string aula);
 
+   // Agregado en el hito 20 (decisión 59): devuelve true si el NRC (número de registro de la clase)
+   // tiene exactamente 5 dígitos (ej. "12345"). Devuelve false con 4 o 6 dígitos, letras, espacios o vacío.
+   static bool validarNRC(std::string nrc);
+
+   // Agregado en la decisión 37 (en SistemaAsistencia); movido aquí antes del paso 40: devuelve una copia
+   // del aula con las letras de la 'a' a la 'z' pasadas a mayúscula ("lab3" -> "LAB3"). Números y guiones no
+   // cambian. Las aulas se guardan y se muestran así (A-101, nunca a-101): SistemaAsistencia::agregarFranja
+   // normaliza el aula de cada franja que acepta y el menú la normaliza apenas se escribe. Conversión manual,
+   // sin <cctype> (regla 8). Basta con la 'a' a la 'z' porque validarAula solo acepta letras sin tildes.
+   static std::string enMayusculas(std::string aula);
+
    // Devuelve true si la opción es un número de uno o dos dígitos, sin signo.
    // Que el número exista en el menú lo comprueba el Menu, no esta clase.
    static bool validarOpcionMenu(std::string opcion);
@@ -57,9 +68,9 @@ public:
    // Se usa para impedir el registro de asistencia en fines de semana.
    static bool esFinDeSemana(std::string fecha);
 
-   // Agregado en la ampliación (decisión 42): devuelve true si la línea tiene el formato de
-   // registros.txt: "0001 | TIPO | campo=valor | ...", con TIPO PROFESOR, FRANJA, ENTRADA o SALIDA
-   // y sus campos en orden. El número tiene de 4 a 6 dígitos. Cada valor se revisa con el validador que le corresponde.
+   // Agregado en la ampliación (decisiones 42 y 56): devuelve true si la línea tiene el formato de
+   // registros.txt: "0001 | TIPO | campo=valor | ...", con TIPO NUEVO PROFESOR, ASIGNAR CLASE, MARCAR ENTRADA o
+   // MARCAR SALIDA (formato nuevo; ASIGNAR CLASE puede terminar en "| nrc=12345") o PROFESOR, FRANJA, ENTRADA o SALIDA (formato anterior), y sus campos en orden. El número tiene de 4 a 6 dígitos. Cada valor se revisa con el validador que le corresponde.
    // Devuelve false con cualquier otro formato, un tipo desconocido, un dato inválido o una línea vacía.
    static bool validarLineaRegistro(std::string linea);
 

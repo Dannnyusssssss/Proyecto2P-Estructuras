@@ -139,7 +139,7 @@ TEST_CASE("Validador_validarHora_vacia")
 // Verifica fechas válidas en formato AAAA-MM-DD.
 TEST_CASE("Validador_validarFecha_valida")
 {
-   CHECK(Validador::validarFecha("2026-11-03") == true);
+   CHECK(Validador::validarFecha("2026-11-10") == true);
    CHECK(Validador::validarFecha("2026-01-01") == true);
 }
 
@@ -204,6 +204,36 @@ TEST_CASE("Validador_validarAula_validas")
    CHECK(Validador::validarAula("A-101") == true);
    CHECK(Validador::validarAula("Lab3") == true);
    CHECK(Validador::validarAula("B2-LAB-1") == true);
+}
+
+// Verifica que el NRC acepte exactamente 5 dígitos, incluido uno que empieza en cero (decisión 59).
+TEST_CASE("Validador_validarNRC_validos")
+{
+   CHECK(Validador::validarNRC("12345") == true);
+   CHECK(Validador::validarNRC("01234") == true);
+   CHECK(Validador::validarNRC("99999") == true);
+}
+
+// Verifica que se rechacen 4 y 6 dígitos (límites), letras, espacios y el texto vacío.
+TEST_CASE("Validador_validarNRC_invalidos")
+{
+   CHECK(Validador::validarNRC("1234") == false);
+   CHECK(Validador::validarNRC("123456") == false);
+   CHECK(Validador::validarNRC("12a45") == false);
+   CHECK(Validador::validarNRC(" 12345") == false);
+   CHECK(Validador::validarNRC("12345 ") == false);
+   CHECK(Validador::validarNRC("") == false);
+}
+
+// Verifica la regla del paso 38b: en el menú el NRC es obligatorio. El menú repite la petición mientras
+// validarNRC devuelva false, así que el texto vacío (Enter sin escribir) y los espacios no pasan.
+// Las franjas sin NRC solo llegan desde líneas antiguas de registros.txt, que no usan esta validación
+// (ver ArchivoRegistros_cargar_lineasSinNrc). El bucle del menú se prueba a mano (sección 10).
+TEST_CASE("Validador_validarNRC_obligatorioEnElMenu")
+{
+   CHECK(Validador::validarNRC("") == false);
+   CHECK(Validador::validarNRC(" ") == false);
+   CHECK(Validador::validarNRC("     ") == false);   // cinco espacios no son cinco dígitos
 }
 
 // Verifica que se rechacen aulas con espacios, símbolos o guiones mal ubicados.
@@ -318,12 +348,12 @@ TEST_CASE("Validador_validarLineaRegistro_validas")
    CHECK(Validador::validarLineaRegistro(
       "0004 | FRANJA   | cedula=1710034065 | inicio=19:00 | aula=Lab3") == true);
    CHECK(Validador::validarLineaRegistro(
-      "0005 | ENTRADA  | cedula=1710034065 | fecha=2026-11-03 | hora=07:04") == true);
+      "0005 | ENTRADA  | cedula=1710034065 | fecha=2026-11-10 | hora=07:04") == true);
    CHECK(Validador::validarLineaRegistro(
-      "0006 | SALIDA   | cedula=1710034065 | fecha=2026-11-03 | hora=09:02") == true);
+      "0006 | SALIDA   | cedula=1710034065 | fecha=2026-11-10 | hora=09:02") == true);
    // Con más de 9999 líneas el número crece a 5 dígitos y sigue siendo válido
    CHECK(Validador::validarLineaRegistro(
-      "10000 | SALIDA   | cedula=1710034065 | fecha=2026-11-03 | hora=09:02") == true);
+      "10000 | SALIDA   | cedula=1710034065 | fecha=2026-11-10 | hora=09:02") == true);
 }
 
 // Verifica que se rechacen líneas con la forma rota: sin número, número corto, tipo desconocido,
@@ -343,7 +373,7 @@ TEST_CASE("Validador_validarLineaRegistro_formatoRoto")
    CHECK(Validador::validarLineaRegistro(
       "0001 PROFESOR cedula=1710034065 nombre=Juan apellido=Pérez") == false);      // sin separadores
    CHECK(Validador::validarLineaRegistro(
-      "0001 | ENTRADA  | cedula=1710034065 | fecha=2026-11-03 | hora=07:04 | extra=1") == false); // campo de más
+      "0001 | ENTRADA  | cedula=1710034065 | fecha=2026-11-10 | hora=07:04 | extra=1") == false); // campo de más
 }
 
 // Verifica el límite del número de línea: hasta 6 dígitos se acepta y con 7 o más se rechaza.
@@ -360,7 +390,7 @@ TEST_CASE("Validador_validarLineaRegistro_numeroLimite")
    CHECK(Validador::validarLineaRegistro(
       "99999999999 | FRANJA   | cedula=1710034065 | inicio=07:00 | aula=A-101") == false);
    CHECK(Validador::validarLineaRegistro(
-      "99999999999 | ENTRADA  | cedula=1710034065 | fecha=2026-11-03 | hora=07:04") == false);
+      "99999999999 | ENTRADA  | cedula=1710034065 | fecha=2026-11-10 | hora=07:04") == false);
 }
 
 // Verifica que se rechacen líneas con la forma correcta pero un dato inválido: así una línea
@@ -380,7 +410,7 @@ TEST_CASE("Validador_validarLineaRegistro_datosInvalidos")
    CHECK(Validador::validarLineaRegistro(
       "0003 | ENTRADA  | cedula=1710034065 | fecha=2026-02-30 | hora=07:04") == false); // fecha inexistente
    CHECK(Validador::validarLineaRegistro(
-      "0003 | SALIDA   | cedula=1710034065 | fecha=2026-11-03 | hora=24:00") == false); // hora fuera de rango
+      "0003 | SALIDA   | cedula=1710034065 | fecha=2026-11-10 | hora=24:00") == false); // hora fuera de rango
 }
 
 // Verifica los textos vacíos y los comentarios: no son operaciones, así que no son líneas válidas
@@ -414,4 +444,77 @@ TEST_CASE("Validador_validarSiNo_invalidas")
    CHECK(Validador::validarSiNo("x") == false);
    CHECK(Validador::validarSiNo(" s") == false);
    CHECK(Validador::validarSiNo("1") == false);
+}
+
+// ---------------------------------------------------------------------
+// registros.txt con el formato legible (decisión 56)
+// ---------------------------------------------------------------------
+
+// Verifica las cuatro formas del formato nuevo, con y sin el nombre entre paréntesis (es solo para leer),
+// y la última franja (19:00-21:00). Se aceptan porque cada dato pasa su validador.
+TEST_CASE("Validador_validarLineaRegistro_formatoNuevoValidas")
+{
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | NUEVO PROFESOR | cédula=1710034065 | nombre=Juan | apellido=Pérez") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 (Juan Pérez) | horario=07:00-09:00 | aula=A-101") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=19:00-21:00 | aula=Lab3") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0003 | MARCAR ENTRADA | cédula=1710034065 (Juan Pérez) | fecha=2026-11-10 | hora=07:01") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0004 | MARCAR SALIDA  | cédula=1710034065 (María José De la Cruz) | fecha=2026-11-10 | hora=09:02") == true);
+   CHECK(Validador::validarLineaRegistro(
+      "0004 | MARCAR SALIDA  | cédula=1710034065 | fecha=2026-11-10 | hora=09:02") == true);
+}
+
+// Verifica que se rechacen líneas nuevas con un dato o una forma inválida: horario que no dura 2 horas,
+// horario que no es un bloque, "cedula" mezclada con un tipo nuevo sin tilde, paréntesis vacíos o sin cerrar,
+// cédula falsa y fecha inexistente.
+TEST_CASE("Validador_validarLineaRegistro_formatoNuevoInvalidas")
+{
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-11:00 | aula=A-101") == false);  // 4 horas
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=08:00-10:00 | aula=A-101") == false);  // no es un bloque
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | NUEVO PROFESOR | cedula=1710034065 | nombre=Juan | apellido=Pérez") == false);      // sin tilde
+   CHECK(Validador::validarLineaRegistro(
+      "0003 | MARCAR ENTRADA | cédula=1710034065 () | fecha=2026-11-10 | hora=07:01") == false);  // paréntesis vacíos
+   CHECK(Validador::validarLineaRegistro(
+      "0003 | MARCAR ENTRADA | cédula=1710034065 (Juan | fecha=2026-11-10 | hora=07:01") == false); // sin cerrar
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | NUEVO PROFESOR | cédula=1710034066 | nombre=Juan | apellido=Pérez") == false);      // verificador
+   CHECK(Validador::validarLineaRegistro(
+      "0003 | MARCAR SALIDA  | cédula=1710034065 | fecha=2026-02-30 | hora=09:02") == false);     // fecha
+   CHECK(Validador::validarLineaRegistro(
+      "0003 | MARCAR LLEGADA | cédula=1710034065 | fecha=2026-11-10 | hora=07:01") == false);     // tipo desconocido
+}
+
+// Verifica que ASIGNAR CLASE acepte el NRC al final (decisión 59) y siga aceptando la línea sin NRC,
+// y que rechace un NRC que no tiene 5 dígitos o que va en otro lugar.
+TEST_CASE("Validador_validarLineaRegistro_asignarClaseConNrc")
+{
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 (Juan Pérez) | horario=07:00-09:00 | aula=A-101 | nrc=12345"));
+   CHECK(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-09:00 | aula=A-101"));
+   CHECK_FALSE(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-09:00 | aula=A-101 | nrc=1234"));
+   CHECK_FALSE(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-09:00 | aula=A-101 | nrc=12a45"));
+   CHECK_FALSE(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | horario=07:00-09:00 | aula=A-101 | nrc="));
+   CHECK_FALSE(Validador::validarLineaRegistro(
+      "0002 | ASIGNAR CLASE  | cédula=1710034065 | nrc=12345 | horario=07:00-09:00 | aula=A-101"));
+}
+
+// Verifica enMayusculas: letras de la a a la z en mayúscula; números, guiones y mayúsculas sin cambio; vacío.
+TEST_CASE("Validador_enMayusculas_casos")
+{
+   CHECK(Validador::enMayusculas("a-101") == "A-101");
+   CHECK(Validador::enMayusculas("Lab3") == "LAB3");
+   CHECK(Validador::enMayusculas("B2-LAB-1") == "B2-LAB-1");
+   CHECK(Validador::enMayusculas("az") == "AZ");   // límites del rango de minúsculas
+   CHECK(Validador::enMayusculas("") == "");
 }
