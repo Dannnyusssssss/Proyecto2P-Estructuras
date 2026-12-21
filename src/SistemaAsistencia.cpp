@@ -490,6 +490,13 @@ const ArbolBinario<Profesor>* SistemaAsistencia::getArbolProfesores(void) const
    return arbolProfesores;
 }
 
+// Agregado en el paso 45.
+// Devuelve el puntero como const: quien lo recibe puede recorrer el trie, pero no modificarlo.
+const Trie<Profesor>* SistemaAsistencia::getTrieCedulas(void) const
+{
+   return trieCedulas;
+}
+
 // Agregado en la ampliación (decisión 35).
 // Dibuja el trie y luego lista las cédulas ordenadas con el radix del trie.
 void SistemaAsistencia::mostrarTrie(bool ramasUnicode) const

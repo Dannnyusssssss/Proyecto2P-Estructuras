@@ -123,6 +123,10 @@ public:
    // (el menú lo dibuja en la ventana). El sistema sigue siendo su dueño: no liberarlo.
    const ArbolBinario<Profesor>* getArbolProfesores(void) const;
 
+   // Agregado en el paso 45: devuelve el trie de cédulas como const, para que el menú saque sus nodos y se los
+   // pase a la ventana (igual que getArbolProfesores). Quien lo recibe no debe liberarlo.
+   const Trie<Profesor>* getTrieCedulas(void) const;
+
    // Agregado en la ampliación (decisión 35): dibuja el trie de cédulas y muestra la línea
    // «Cédulas ordenadas (radix): ...» obtenida al recorrer el trie. Si no hay profesores lo avisa.
    // ramasUnicode elige entre ├── y los caracteres ASCII (decisión 52).

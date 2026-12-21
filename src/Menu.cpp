@@ -591,6 +591,27 @@ void Menu::abrirArbolEnVentana(void)
    delete[] padres;
 }
 
+// Agregado en el paso 45.
+// Igual que abrirArbolEnVentana: los arreglos son de este método, del tamaño del dibujo del trie, y se liberan
+// cuando la ventana ya se cerró (mostrarTrie no vuelve antes).
+void Menu::abrirTrieEnVentana(void)
+{
+   const Trie<Profesor>* trie = sistema->getTrieCedulas();
+   int total = trie->contarNodos();
+   std::string* etiquetas = new std::string[total];
+   std::string* claves = new std::string[total];
+   int* niveles = new int[total];
+   int* padres = new int[total];
+   trie->obtenerNodos(etiquetas, claves, niveles, padres);
+
+   ventana->mostrarTrie(etiquetas, claves, niveles, padres, total);
+
+   delete[] etiquetas;
+   delete[] claves;
+   delete[] niveles;
+   delete[] padres;
+}
+
 // Agregado en el hito 20 (decisión 54).
 // El grafo se arma en el momento con las franjas actuales; el menú es dueño del grafo y de los arreglos
 // y los libera cuando la ventana ya se cerró.
@@ -801,6 +822,11 @@ void Menu::menuEstructuras(void)
          // --- Trie: el sistema lo dibuja y muestra las cédulas ordenadas con radix ---
          std::cout << std::endl << Pantalla::titulo("Cédulas en orden con el trie (ordenamiento radix)");
          sistema->mostrarTrie(ventana->getModoAvanzado());
+         // Paso 45: como el árbol y el grafo, el trie se puede abrir en una ventana. Sin profesores no hay trie
+         if (sistema->getTrieCedulas()->getCantidad() > 0 && preguntarVentana())
+         {
+            abrirTrieEnVentana();
+         }
       }
       else if (opcion == 3)
       {

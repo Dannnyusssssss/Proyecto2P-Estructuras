@@ -1,6 +1,6 @@
 // Archivo: VentanaGrafica.h
-// Contiene la declaración de la clase VentanaGrafica, que dibuja el árbol y el grafo en una ventana de
-// Windows y lee el nombre de la tarjeta gráfica (decisiones 51, 52 y 54).
+// Contiene la declaración de la clase VentanaGrafica, que dibuja el árbol, el trie (paso 45) y el grafo en una
+// ventana de Windows y lee el nombre de la tarjeta gráfica (decisiones 51, 52 y 54).
 
 #if !defined(__Proyecto_VentanaGrafica_h)
 #define __Proyecto_VentanaGrafica_h
@@ -40,6 +40,15 @@ public:
    // Con total menor que 1 (o fuera de Windows) vuelve enseguida sin abrir nada.
    void mostrarArbol(const std::string* claves, const int* niveles, const int* padres, int total, int altura);
 
+   // Agregado en el paso 45: abre la ventana con el trie de cédulas y no vuelve hasta que el usuario la cierra.
+   // Recibe los total nodos del dibujo en preorden, como los entrega Trie::obtenerNodos: los dígitos de cada uno,
+   // la clave completa si ahí termina una ("" si no), cuántos dígitos lleva el camino (su fila) y la posición de
+   // su padre (-1 la raíz). Las hojas van de izquierda a derecha en ese orden, que es el del radix, y debajo de
+   // cada una se escribe su cédula. No guarda ni libera los arreglos.
+   // Con total menor que 1 (o fuera de Windows) vuelve enseguida sin abrir nada.
+   void mostrarTrie(const std::string* etiquetas, const std::string* claves, const int* niveles, const int* padres,
+                    int total);
+
    // Abre la ventana con el grafo y no vuelve hasta que el usuario la cierra.
    // Recibe los nombres de los totalVertices vértices y totalAristas aristas, cada una como el par
    // (origenes[i], destinos[i]) de posiciones en nombres. Cada vértice va a su columna según columnaDe
@@ -76,6 +85,14 @@ public:
    // Sirve para dejar margen suficiente y que ninguna caja quede cortada en el borde de la ventana.
    static int medioAnchoCaja(int letra, int letras);
 
+   // Agregado en el paso 45: posición horizontal de cada nodo del trie. Las hojas (nodos que no son padre de
+   // nadie) reciben columnas seguidas 0, 1, 2... en el orden de los arreglos (preorden) y cada nodo queda en el
+   // medio de su primera y su última hoja. Como ese medio puede caer entre dos columnas, en medios[i] se deja la
+   // SUMA de las dos (el doble del medio, siempre un entero): una hoja k vale 2k. padres está en preorden (cada
+   // padre antes que sus hijos); medios es de quien llama, con lugar para total enteros.
+   // Devuelve la cantidad de hojas (0 si total es menor que 1).
+   static int columnasTrie(const int* padres, int total, int* medios);
+
    // Agregado en el paso 39: columna del grafo en la que va un vértice según su nombre: 0 si es una cédula
    // válida (profesor), 1 si empieza con "NRC " (NRC) y 2 en cualquier otro caso (aula).
    static int columnaDe(std::string nombre);
@@ -111,6 +128,10 @@ private:
    // Dibuja el árbol con los datos recibidos en mostrarArbol.
    void dibujarArbol(void* contexto, int ancho, int alto) const;
 
+   // Agregado en el paso 45: dibuja el trie con los datos recibidos en mostrarTrie: una fila por dígito (11 filas,
+   // de la raíz a la décima cifra), las hojas en orden de izquierda a derecha y la cédula debajo de cada hoja.
+   void dibujarTrie(void* contexto, int ancho, int alto) const;
+
    // Dibuja el grafo en tres columnas (profesores, NRC, aulas) y una línea por cada arista. Sin vértice
    // elegido pinta cada grupo de un color; con uno elegido resalta lo que alcanza su BFS (paso 39).
    void dibujarGrafo(void* contexto, int ancho, int alto) const;
@@ -143,6 +164,7 @@ private:
    // Qué se dibuja en la ventana (sin enum, regla 3)
    static const int DIBUJO_ARBOL = 1;
    static const int DIBUJO_GRAFO = 2;
+   static const int DIBUJO_TRIE = 3;   // paso 45
 
    // Paso 34b: la ventana no se puede achicar más que esto (WM_GETMINMAXINFO), para que el dibujo siga legible
    static const int ANCHO_MINIMO = 480;
@@ -152,20 +174,22 @@ private:
    // Letras de cada título (se cuentan letras, no bytes): los usan el título y el espacio que se reserva debajo
    static const int LETRAS_TITULO_ARBOL = 38;   // "Árbol binario de búsqueda (por cédula)"
    static const int LETRAS_TITULO_GRAFO = 32;   // "Grafo de profesores, NRC y aulas"
+   static const int LETRAS_TITULO_TRIE = 36;    // "Trie de cédulas (ordenamiento radix)"
    // Columnas del grafo (paso 39), las que devuelve columnaDe
    static const int COLUMNA_PROFESOR = 0;
    static const int COLUMNA_NRC = 1;
    static const int COLUMNA_AULA = 2;
 
    bool modoAvanzado;        // true con tarjeta NVIDIA o AMD: colores, doble búfer y ramas Unicode
-   int dibujoActual;         // lo que muestra la ventana: DIBUJO_ARBOL o DIBUJO_GRAFO
+   int dibujoActual;         // lo que muestra la ventana: DIBUJO_ARBOL, DIBUJO_GRAFO o DIBUJO_TRIE
 
    // Datos del dibujo. Apuntan a arreglos de quien llamó (la ventana NO es su dueña) y solo valen
    // mientras mostrarArbol o mostrarGrafo están en ejecución; al volver quedan en nullptr.
-   const std::string* textos;   // claves del árbol o nombres de los vértices
+   const std::string* textos;   // claves del árbol, dígitos de los nodos del trie o nombres de los vértices
    int totalTextos;             // cuántos textos hay
-   const int* niveles;          // árbol: nivel de cada nodo
-   const int* padres;           // árbol: posición del padre de cada nodo (-1 la raíz)
+   const int* niveles;          // árbol: nivel de cada nodo; trie: cuántos dígitos lleva el camino
+   const int* padres;           // árbol y trie: posición del padre de cada nodo (-1 la raíz)
+   const std::string* clavesTrie;   // trie (paso 45): clave completa de cada nodo, "" si ahí no termina una
    int altura;                  // árbol: cantidad de niveles
    const int* origenes;         // grafo: primer vértice de cada arista
    const int* destinos;         // grafo: segundo vértice de cada arista

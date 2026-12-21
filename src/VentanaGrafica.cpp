@@ -28,7 +28,7 @@
 // Empieza en modo básico (hasta que detectarTarjeta diga otra cosa) y sin datos que dibujar.
 VentanaGrafica::VentanaGrafica()
    : modoAvanzado(false), dibujoActual(DIBUJO_ARBOL), textos(nullptr), totalTextos(0), niveles(nullptr),
-     padres(nullptr), altura(0), origenes(nullptr), destinos(nullptr), totalAristas(0), grupos(nullptr),
+     padres(nullptr), clavesTrie(nullptr), altura(0), origenes(nullptr), destinos(nullptr), totalAristas(0), grupos(nullptr),
      nivelesBfs(nullptr), seleccionado(-1)
 {
 }
@@ -89,6 +89,39 @@ void VentanaGrafica::mostrarArbol(const std::string* claves, const int* niveles,
 #endif
 }
 
+// Agregado en el paso 45.
+// Igual que mostrarArbol, con los datos del trie: los punteros solo valen mientras la ventana está abierta.
+void VentanaGrafica::mostrarTrie(const std::string* etiquetas, const std::string* claves, const int* niveles,
+                                 const int* padres, int total)
+{
+   if (total < 1)
+   {
+      return;   // trie vacío: no hay nada que dibujar
+   }
+#ifdef _WIN32
+   dibujoActual = DIBUJO_TRIE;
+   textos = etiquetas;
+   clavesTrie = claves;
+   totalTextos = total;
+   this->niveles = niveles;
+   this->padres = padres;
+
+   abrir();   // no vuelve hasta que se cierra la ventana
+
+   textos = nullptr;
+   clavesTrie = nullptr;
+   totalTextos = 0;
+   this->niveles = nullptr;
+   this->padres = nullptr;
+#else
+   // Fuera de Windows no hay ventana; se marcan como usados para no generar warnings
+   (void)etiquetas;
+   (void)claves;
+   (void)niveles;
+   (void)padres;
+#endif
+}
+
 // Igual que mostrarArbol, con los datos del grafo. La ventana siempre abre en la vista de grupos.
 void VentanaGrafica::mostrarGrafo(const std::string* nombres, int totalVertices, const int* origenes,
                                   const int* destinos, int totalAristas, const int* grupos,
@@ -127,6 +160,74 @@ void VentanaGrafica::mostrarGrafo(const std::string* nombres, int totalVertices,
    (void)grupos;
    (void)nivelesBfs;
 #endif
+}
+
+// Agregado en el paso 45.
+// Dos pasadas sobre el preorden: la primera numera las hojas de izquierda a derecha y la segunda, de atrás hacia
+// adelante, le pasa a cada padre la primera y la última hoja de sus hijos (en preorden los hijos van después del
+// padre, así que al llegar a un nodo ya se conocen todas sus hojas).
+int VentanaGrafica::columnasTrie(const int* padres, int total, int* medios)
+{
+   if (total < 1)
+   {
+      return 0;
+   }
+   // Arreglos auxiliares de este método: cuántos hijos tiene cada nodo y su primera y última hoja
+   int* hijos = new int[total];
+   int* primera = new int[total];
+   int* ultima = new int[total];
+   for (int i = 0; i < total; i++)
+   {
+      *(hijos + i) = 0;
+   }
+   for (int i = 0; i < total; i++)
+   {
+      if (*(padres + i) >= 0)
+      {
+         *(hijos + *(padres + i)) += 1;   // i es un hijo más de su padre
+      }
+   }
+
+   // Primera pasada: las hojas reciben columnas seguidas, en el orden del radix
+   int hojas = 0;
+   for (int i = 0; i < total; i++)
+   {
+      if (*(hijos + i) == 0)
+      {
+         *(primera + i) = hojas;
+         *(ultima + i) = hojas;
+         hojas++;
+      }
+      else
+      {
+         *(primera + i) = -1;   // todavía no se sabe: lo completan sus hijos en la segunda pasada
+         *(ultima + i) = -1;
+      }
+   }
+
+   // Segunda pasada, de atrás hacia adelante: cada nodo ya tiene sus hojas y se las pasa a su padre
+   for (int i = total - 1; i >= 0; i--)
+   {
+      *(medios + i) = *(primera + i) + *(ultima + i);   // el doble del medio, para que sea entero
+      int padre = *(padres + i);
+      if (padre >= 0)
+      {
+         // La primera hoja del padre es la menor de las de sus hijos, y la última, la mayor
+         if (*(primera + padre) == -1 || *(primera + i) < *(primera + padre))
+         {
+            *(primera + padre) = *(primera + i);
+         }
+         if (*(ultima + i) > *(ultima + padre))
+         {
+            *(ultima + padre) = *(ultima + i);
+         }
+      }
+   }
+
+   delete[] hijos;
+   delete[] primera;
+   delete[] ultima;
+   return hojas;
 }
 
 // Agregado en el paso 39.
@@ -409,8 +510,9 @@ void VentanaGrafica::abrir(void)
    int ancho = pantallaAncho * 2 / 3;
    int alto = pantallaAlto * 2 / 3;
    HWND ventana = CreateWindowExW(0, clase.lpszClassName,
-                                  dibujoActual == DIBUJO_ARBOL ? L"Árbol binario de profesores"
-                                                               : L"Grafo de profesores, NRC y aulas",
+                                  dibujoActual == DIBUJO_ARBOL  ? L"Árbol binario de profesores"
+                                  : dibujoActual == DIBUJO_TRIE ? L"Trie de cédulas"
+                                                                : L"Grafo de profesores, NRC y aulas",
                                   WS_OVERLAPPEDWINDOW, (pantallaAncho - ancho) / 2, (pantallaAlto - alto) / 2,
                                   ancho, alto, nullptr, nullptr, programa, nullptr);
    if (ventana == nullptr)
@@ -490,16 +592,30 @@ void VentanaGrafica::dibujarContenido(void* contexto, int ancho, int alto) const
 
    // La letra del título es proporcional a la ventana (paso 34b); se centra a una letra del borde de arriba
    // y, si aun así no cabe a lo ancho, escribirTexto la reduce
-   std::string titulo = (dibujoActual == DIBUJO_ARBOL) ? "Árbol binario de búsqueda (por cédula)"
-                                                       : "Grafo de profesores, NRC y aulas";
+   std::string titulo = "Grafo de profesores, NRC y aulas";
    // Se cuentan letras y no bytes (las tildes ocupan 2 bytes): las constantes LETRAS_TITULO_*, las mismas
-   // que usan dibujarArbol y dibujarGrafo para reservar el espacio de arriba
-   int letra = letraTitulo(ancho, alto, (dibujoActual == DIBUJO_ARBOL) ? LETRAS_TITULO_ARBOL : LETRAS_TITULO_GRAFO);
+   // que usan dibujarArbol, dibujarTrie y dibujarGrafo para reservar el espacio de arriba
+   int letrasTitulo = LETRAS_TITULO_GRAFO;
+   if (dibujoActual == DIBUJO_ARBOL)
+   {
+      titulo = "Árbol binario de búsqueda (por cédula)";
+      letrasTitulo = LETRAS_TITULO_ARBOL;
+   }
+   else if (dibujoActual == DIBUJO_TRIE)
+   {
+      titulo = "Trie de cédulas (ordenamiento radix)";
+      letrasTitulo = LETRAS_TITULO_TRIE;
+   }
+   int letra = letraTitulo(ancho, alto, letrasTitulo);
    escribirTexto(hdc, ancho / 2, letra, letra, titulo, modoAvanzado ? RGB(31, 45, 71) : RGB(0, 0, 0), ancho - 20);
 
    if (dibujoActual == DIBUJO_ARBOL)
    {
       dibujarArbol(hdc, ancho, alto);
+   }
+   else if (dibujoActual == DIBUJO_TRIE)
+   {
+      dibujarTrie(hdc, ancho, alto);
    }
    else
    {
@@ -571,6 +687,91 @@ void VentanaGrafica::dibujarArbol(void* contexto, int ancho, int alto) const
                        modoAvanzado ? RGB(31, 45, 71) : RGB(0, 0, 0), 0);
       }
    }
+}
+
+// Agregado en el paso 45.
+// Fila: cuántos dígitos lleva el camino (11 filas, de 0 a 10). Columna: el medio de las hojas de cada nodo, que
+// calcula columnasTrie. Todo son proporciones de la ventana, así el dibujo se adapta al cambiar su tamaño.
+void VentanaGrafica::dibujarTrie(void* contexto, int ancho, int alto) const
+{
+   HDC hdc = static_cast<HDC>(contexto);
+   int total = totalTextos;
+   int letraDelTitulo = letraTitulo(ancho, alto, LETRAS_TITULO_TRIE);
+   int arriba = letraDelTitulo * 5 / 2;   // espacio del título
+   int abajo = letraDelTitulo * 3;        // espacio de las cédulas debajo de las hojas y de la ayuda
+   int margen = 30;
+   int filas = 11;                        // la raíz y un nivel por cada uno de los 10 dígitos de una cédula
+
+   int* medios = new int[total];   // arreglo de este método: se libera al final
+   int hojas = columnasTrie(padres, total, medios);
+
+   // Cada hoja tiene su columna; una etiqueta puede tener hasta 10 dígitos (una cédula sin bifurcaciones)
+   int anchoCelda = (ancho - 2 * margen) / hojas;
+   int altoCelda = (alto - arriba - abajo) / filas;
+   int letra = tamanoLetra(anchoCelda, altoCelda, 10);
+   // Igual que en el árbol: el margen crece si media caja no cabe en él (paso 34b)
+   int mediaCaja = medioAnchoCaja(letra, 10);
+   if (mediaCaja + 6 > margen)
+   {
+      margen = mediaCaja + 6;
+   }
+   int util = ancho - 2 * margen;   // ancho donde van las columnas
+
+   // Centro de la caja del nodo i: medios[i] es el doble del medio, así que la columna k (medio 2k) queda en el
+   // centro de su parte: margen + util * (2k + 1) / (2 * hojas)
+   int* xs = new int[total];
+   int* ys = new int[total];
+   for (int i = 0; i < total; i++)
+   {
+      *(xs + i) = margen + util * (*(medios + i) + 1) / (2 * hojas);
+      *(ys + i) = arriba + posicionEnArea(*(niveles + i), filas, alto - arriba - abajo, 0);
+   }
+
+   // Primero las ramas, para que las cajas queden encima de las líneas
+   HPEN rama = CreatePen(PS_SOLID, modoAvanzado ? 2 : 1, modoAvanzado ? RGB(150, 165, 190) : RGB(0, 0, 0));
+   HGDIOBJ lapizAnterior = SelectObject(hdc, rama);
+   for (int i = 0; i < total; i++)
+   {
+      int padre = *(padres + i);
+      if (padre != -1)
+      {
+         MoveToEx(hdc, *(xs + padre), *(ys + padre), nullptr);
+         LineTo(hdc, *(xs + i), *(ys + i));
+      }
+   }
+   SelectObject(hdc, lapizAnterior);
+   DeleteObject(rama);
+
+   // Cajas: la raíz dice «raíz»; las demás, sus dígitos. Donde termina una cédula se escribe debajo completa
+   int letraEtiqueta = letra * 2 / 3;
+   if (letraEtiqueta < LETRA_MINIMA)
+   {
+      letraEtiqueta = LETRA_MINIMA;
+   }
+   unsigned long colorTexto = modoAvanzado ? RGB(31, 45, 71) : RGB(0, 0, 0);
+   for (int i = 0; i < total; i++)
+   {
+      bool esRaiz = *(padres + i) == -1;
+      bool esClave = !(clavesTrie + i)->empty();   // aquí termina una cédula
+      // Raíz más oscura, hojas en verde y nodos intermedios en azul (en modo básico, blanco y negro)
+      unsigned long color = esRaiz ? RGB(24, 64, 130) : (esClave ? RGB(40, 140, 90) : RGB(46, 111, 204));
+      dibujarCaja(hdc, *(xs + i), *(ys + i), letra, esRaiz ? "raíz" : *(textos + i), color, true, 1, esRaiz);
+      if (esClave)
+      {
+         // Media caja más media etiqueta hacia abajo; si no cabe en la columna, escribirTexto achica la letra
+         escribirTexto(hdc, *(xs + i), *(ys + i) + letra * 9 / 10 + letraEtiqueta * 2 / 3, letraEtiqueta,
+                       *(clavesTrie + i), colorTexto, anchoCelda);
+      }
+   }
+
+   // Ayuda al pie: qué muestra el orden de las hojas
+   escribirTexto(hdc, ancho / 2, alto - letraDelTitulo, letraDelTitulo * 3 / 4,
+                 "De izquierda a derecha, las cédulas quedan ordenadas (radix por el dígito más significativo)",
+                 colorTexto, ancho - 20);
+
+   delete[] xs;
+   delete[] ys;
+   delete[] medios;
 }
 
 // Agregado en el paso 39.

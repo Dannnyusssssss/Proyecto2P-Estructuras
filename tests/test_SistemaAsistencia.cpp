@@ -1912,3 +1912,20 @@ TEST_CASE("SistemaAsistencia_agregarProfesor_nombreNoReal")
    CHECK_FALSE(sistema->existeProfesor("1710034065"));
    delete sistema;
 }
+
+// Verifica que getTrieCedulas entregue el trie del sistema (paso 45): vacío al empezar y con un nodo de dibujo más
+// la raíz por el primer profesor; un profesor rechazado no lo cambia.
+TEST_CASE("SistemaAsistencia_getTrieCedulas_reflejaProfesores")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   CHECK(sistema->getTrieCedulas()->getCantidad() == 0);
+   CHECK(sistema->getTrieCedulas()->contarNodos() == 0);
+   AyudaSistema::agregarProfesor(sistema, "1710034065");
+   CHECK(sistema->getTrieCedulas()->getCantidad() == 1);
+   CHECK(sistema->getTrieCedulas()->contarNodos() == 2);
+   Profesor* repetido = new Profesor("1710034065", "Ana", "Ruiz");
+   CHECK(sistema->agregarProfesor(repetido) == false);
+   delete repetido;
+   CHECK(sistema->getTrieCedulas()->getCantidad() == 1);
+   delete sistema;
+}

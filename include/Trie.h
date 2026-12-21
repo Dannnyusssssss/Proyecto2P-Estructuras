@@ -59,6 +59,18 @@ public:
    // Devuelve cuántas claves tiene el trie.
    int getCantidad(void) const;
 
+   // Agregado en el paso 45: cuántos nodos tiene el dibujo del trie, el mismo que imprime imprimir(): la raíz y,
+   // por cada rama, un nodo al final de su cadena sin bifurcaciones. Con el trie vacío devuelve 0.
+   int contarNodos(void) const;
+
+   // Agregado en el paso 45: llena los arreglos con los nodos del dibujo en preorden (hijos del 0 al 9), para
+   // que la ventana los dibuje sin conocer el trie. Para cada nodo i: etiquetas[i] son sus dígitos ("" en la
+   // raíz; "710034065" si junta una cadena sin bifurcaciones), claves[i] la clave completa si ahí termina una
+   // ("" si no), niveles[i] cuántos dígitos lleva el camino hasta él (0 en la raíz, 10 al final de una cédula) y
+   // padres[i] la posición de su padre en estos arreglos (-1 la raíz). Cada arreglo debe tener lugar para
+   // contarNodos() elementos; los reserva y libera quien llama. Con el trie vacío no escribe nada.
+   void obtenerNodos(std::string* etiquetas, std::string* claves, int* niveles, int* padres) const;
+
 protected:
 private:
    NodoTrie<T>* raiz;   // nodo inicial, sin dígito propio (el trie es su dueño)
@@ -79,6 +91,20 @@ private:
 
    // Devuelve el índice del primer hijo existente de nodo, o -1 si no tiene hijos.
    int primerHijo(NodoTrie<T>* nodo) const;
+
+   // Agregado en el paso 45: desde hijo (cuyo dígito ya está en etiqueta), baja mientras el camino no se
+   // bifurque ni termine una clave, agregando cada dígito a etiqueta. Devuelve el nodo donde para: es el que se
+   // dibuja. Lo usan imprimirHijos y obtenerNodos, así la consola y la ventana muestran los mismos nodos.
+   NodoTrie<T>* finDeCadena(NodoTrie<T>* hijo, std::string& etiqueta) const;
+
+   // Agregado en el paso 45: cuenta los nodos del dibujo en el subárbol de nodo, incluido él.
+   int contarNodosRecursivo(NodoTrie<T>* nodo) const;
+
+   // Agregado en el paso 45: escribe nodo en la posición siguiente de los arreglos y luego, en preorden, los
+   // nodos del dibujo de sus hijos. prefijo son los dígitos desde la raíz hasta nodo, incluidos los de etiqueta.
+   void obtenerNodosRecursivo(NodoTrie<T>* nodo, std::string etiqueta, std::string prefijo, int padre,
+                              int& siguiente, std::string* etiquetas, std::string* claves, int* niveles,
+                              int* padres) const;
 
 
 };
@@ -274,13 +300,7 @@ void Trie<T>::imprimirHijos(NodoTrie<T>* nodo, std::string prefijo, bool ramasUn
 
       // Etiqueta: el dígito de este hijo más los de la cadena sin bifurcaciones que le sigue
       std::string etiqueta(1, static_cast<char>('0' + i));
-      NodoTrie<T>* actual = hijo;
-      while (!actual->getEsFin() && contarHijos(actual) == 1)
-      {
-         int siguiente = primerHijo(actual);
-         etiqueta += static_cast<char>('0' + siguiente);
-         actual = actual->getHijo(siguiente);
-      }
+      NodoTrie<T>* actual = finDeCadena(hijo, etiqueta);
 
       // Se dibuja la rama; si ahí termina una clave, se muestra la clave completa
       std::cout << prefijo << (esUltimo ? ramaFinal : ramaMedia) << etiqueta;
@@ -322,6 +342,92 @@ int Trie<T>::primerHijo(NodoTrie<T>* nodo) const
       }
    }
    return -1;
+}
+
+// Agregado en el paso 45.
+// Avanza mientras el nodo no sea fin de clave y tenga un solo hijo: esos nodos no se dibujan aparte.
+template<typename T>
+NodoTrie<T>* Trie<T>::finDeCadena(NodoTrie<T>* hijo, std::string& etiqueta) const
+{
+   NodoTrie<T>* actual = hijo;
+   while (!actual->getEsFin() && contarHijos(actual) == 1)
+   {
+      int siguiente = primerHijo(actual);
+      etiqueta += static_cast<char>('0' + siguiente);   // '0' + 7 es el carácter '7'
+      actual = actual->getHijo(siguiente);
+   }
+   return actual;
+}
+
+// Agregado en el paso 45.
+// Sin claves no hay nada que dibujar, ni siquiera la raíz (igual que imprimir, que dice «trie vacío»).
+template<typename T>
+int Trie<T>::contarNodos(void) const
+{
+   if (cantidad == 0)
+   {
+      return 0;
+   }
+   return contarNodosRecursivo(raiz);
+}
+
+// Agregado en el paso 45.
+// El propio nodo más, por cada hijo, los nodos del dibujo que cuelgan del final de su cadena.
+template<typename T>
+int Trie<T>::contarNodosRecursivo(NodoTrie<T>* nodo) const
+{
+   int total = 1;   // este nodo
+   for (int i = 0; i < NodoTrie<T>::getAlfabeto(); i++)
+   {
+      NodoTrie<T>* hijo = nodo->getHijo(i);
+      if (hijo != nullptr)
+      {
+         std::string etiqueta(1, static_cast<char>('0' + i));   // no se usa: solo hace falta el final
+         total += contarNodosRecursivo(finDeCadena(hijo, etiqueta));
+      }
+   }
+   return total;
+}
+
+// Agregado en el paso 45.
+// Empieza por la raíz (sin dígitos, sin padre) en la posición 0.
+template<typename T>
+void Trie<T>::obtenerNodos(std::string* etiquetas, std::string* claves, int* niveles, int* padres) const
+{
+   if (cantidad == 0)
+   {
+      return;
+   }
+   int siguiente = 0;
+   obtenerNodosRecursivo(raiz, "", "", -1, siguiente, etiquetas, claves, niveles, padres);
+}
+
+// Agregado en el paso 45.
+// Preorden con los hijos del 0 al 9: es el mismo orden del radix, así las hojas quedan ordenadas en los arreglos.
+template<typename T>
+void Trie<T>::obtenerNodosRecursivo(NodoTrie<T>* nodo, std::string etiqueta, std::string prefijo, int padre,
+                                    int& siguiente, std::string* etiquetas, std::string* claves, int* niveles,
+                                    int* padres) const
+{
+   int posicion = siguiente;   // lugar de este nodo en los arreglos
+   siguiente++;
+   *(etiquetas + posicion) = etiqueta;
+   *(claves + posicion) = nodo->getEsFin() ? nodo->getDato()->getClave() : "";
+   *(niveles + posicion) = static_cast<int>(prefijo.size());   // dígitos desde la raíz
+   *(padres + posicion) = padre;
+
+   for (int i = 0; i < NodoTrie<T>::getAlfabeto(); i++)
+   {
+      NodoTrie<T>* hijo = nodo->getHijo(i);
+      if (hijo != nullptr)
+      {
+         std::string etiquetaHijo(1, static_cast<char>('0' + i));
+         NodoTrie<T>* fin = finDeCadena(hijo, etiquetaHijo);
+         // El hijo se dibuja al final de su cadena, con todos sus dígitos sumados al prefijo
+         obtenerNodosRecursivo(fin, etiquetaHijo, prefijo + etiquetaHijo, posicion, siguiente, etiquetas, claves,
+                               niveles, padres);
+      }
+   }
 }
 
 #endif

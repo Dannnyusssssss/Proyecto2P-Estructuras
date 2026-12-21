@@ -86,6 +86,10 @@ private:
    // niveles y padres), se los pasa a la ventana y libera los arreglos al cerrarse la ventana.
    void abrirArbolEnVentana(void);
 
+   // Agregado en el paso 45: le pide al trie de cédulas los nodos de su dibujo (dígitos, claves, niveles y
+   // padres), se los pasa a la ventana y libera los arreglos al cerrarse la ventana.
+   void abrirTrieEnVentana(void);
+
    // Agregado en el hito 20 (decisión 54): arma el grafo con las franjas actuales, copia sus nombres y
    // aristas, y desde el paso 39 también el grupo DFS de cada vértice y la tabla de niveles BFS desde cada
    // vértice; se los pasa a la ventana y libera todo al cerrarse la ventana.

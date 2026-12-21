@@ -195,3 +195,40 @@ TEST_CASE("VentanaGrafica_colorGrupo_distintosYCiclo")
    CHECK(VentanaGrafica::colorGrupo(-1) == 170UL + 178UL * 256UL + 189UL * 65536UL);
    CHECK(VentanaGrafica::colorGrupo(0) == 46UL + 111UL * 256UL + 204UL * 65536UL);
 }
+
+// ---------------------------------------------------------------------
+// Columnas del trie (paso 45)
+// ---------------------------------------------------------------------
+
+// Verifica columnasTrie con los 10 nodos de las 7 cédulas (los de Trie::obtenerNodos): las 7 hojas reciben las
+// columnas 0 a 6 (medio 0, 2, 4... 12); «0» queda en el medio de sus hojas 0 a 2 (0 + 2 = 2), «1» en el de 3 a 5
+// (8) y la raíz en el medio de todas (0 + 6 = 6).
+TEST_CASE("VentanaGrafica_columnasTrie_sieteCedulas")
+{
+   int padres[10] = {-1, 0, 1, 1, 1, 0, 5, 5, 5, 0};
+   int medios[10];
+   CHECK(VentanaGrafica::columnasTrie(padres, 10, medios) == 7);
+   int esperados[10] = {6, 2, 0, 2, 4, 8, 6, 8, 10, 12};
+   for (int i = 0; i < 10; i++)
+   {
+      CHECK(*(medios + i) == *(esperados + i));
+   }
+}
+
+// Verifica los límites: sin nodos no hay hojas; un solo nodo es su propia hoja (columna 0); una cadena raíz -> hoja
+// deja a los dos en la misma columna.
+TEST_CASE("VentanaGrafica_columnasTrie_limites")
+{
+   int medios[2] = {-9, -9};
+   CHECK(VentanaGrafica::columnasTrie(nullptr, 0, medios) == 0);
+   CHECK(*medios == -9);   // no escribe nada
+
+   int soloRaiz[1] = {-1};
+   CHECK(VentanaGrafica::columnasTrie(soloRaiz, 1, medios) == 1);
+   CHECK(*medios == 0);
+
+   int cadena[2] = {-1, 0};
+   CHECK(VentanaGrafica::columnasTrie(cadena, 2, medios) == 1);
+   CHECK(*(medios + 0) == 0);
+   CHECK(*(medios + 1) == 0);
+}

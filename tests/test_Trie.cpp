@@ -328,3 +328,96 @@ TEST_CASE("Trie_destructor_noLiberaDatos")
    delete datos;
    CHECK(ElementoPrueba::getVivos() == vivosInicio);
 }
+
+// ---------------------------------------------------------------------
+// Nodos del dibujo para la ventana (paso 45)
+// ---------------------------------------------------------------------
+
+// Verifica contarNodos: vacío 0 (no se dibuja ni la raíz); una cédula, la raíz y una hoja con sus 10 dígitos; las
+// 7 cédulas, los mismos 10 nodos que imprime la consola (raíz, «0» y sus 3 hojas, «1» y sus 3 hojas, y 2401178906).
+TEST_CASE("Trie_contarNodos")
+{
+   Trie<ElementoPrueba>* trie = new Trie<ElementoPrueba>();
+   CHECK(trie->contarNodos() == 0);
+   ElementoPrueba* una = new ElementoPrueba("1710034065");
+   trie->insertar(una);
+   CHECK(trie->contarNodos() == 2);
+   delete trie;
+   delete una;
+
+   DatosTrie* datos = new DatosTrie();
+   Trie<ElementoPrueba>* siete = new Trie<ElementoPrueba>();
+   datos->llenar(siete);
+   CHECK(siete->contarNodos() == 10);
+   delete siete;
+   delete datos;
+}
+
+// Verifica obtenerNodos con las 7 cédulas: preorden con los hijos del 0 al 9 (el orden del radix), dígitos de cada
+// nodo, clave solo en las hojas, nivel = dígitos desde la raíz (1 en «0» y «1», 10 en las hojas) y padre de cada uno.
+TEST_CASE("Trie_obtenerNodos_sieteCedulas")
+{
+   DatosTrie* datos = new DatosTrie();
+   Trie<ElementoPrueba>* trie = new Trie<ElementoPrueba>();
+   datos->llenar(trie);
+   std::string etiquetas[10];
+   std::string claves[10];
+   int niveles[10];
+   int padres[10];
+   trie->obtenerNodos(etiquetas, claves, niveles, padres);
+
+   std::string etiquetasEsperadas[10] = {"", "0", "104553219", "502341175", "926687856", "1", "309876546",
+                                         "710034065", "804129532", "2401178906"};
+   std::string clavesEsperadas[10] = {"", "", "0104553219", "0502341175", "0926687856", "", "1309876546",
+                                      "1710034065", "1804129532", "2401178906"};
+   int nivelesEsperados[10] = {0, 1, 10, 10, 10, 1, 10, 10, 10, 10};
+   int padresEsperados[10] = {-1, 0, 1, 1, 1, 0, 5, 5, 5, 0};
+   for (int i = 0; i < 10; i++)
+   {
+      CHECK(*(etiquetas + i) == *(etiquetasEsperadas + i));
+      CHECK(*(claves + i) == *(clavesEsperadas + i));
+      CHECK(*(niveles + i) == *(nivelesEsperados + i));
+      CHECK(*(padres + i) == *(padresEsperados + i));
+   }
+   delete trie;
+   delete datos;
+}
+
+// Verifica que obtenerNodos no escriba nada con el trie vacío (los arreglos conservan lo que tenían).
+TEST_CASE("Trie_obtenerNodos_vacio")
+{
+   Trie<ElementoPrueba>* trie = new Trie<ElementoPrueba>();
+   std::string etiquetas[1] = {"sin tocar"};
+   std::string claves[1] = {"sin tocar"};
+   int niveles[1] = {-5};
+   int padres[1] = {-5};
+   trie->obtenerNodos(etiquetas, claves, niveles, padres);
+   CHECK(*etiquetas == "sin tocar");
+   CHECK(*niveles == -5);
+   delete trie;
+}
+
+// Verifica que la consola siga igual después de mover la cadena sin bifurcaciones a finDeCadena: dos cédulas que
+// comparten "17100" se separan en el sexto dígito.
+TEST_CASE("Trie_imprimir_prefijoComun")
+{
+   Trie<ElementoPrueba>* trie = new Trie<ElementoPrueba>();
+   ElementoPrueba* a = new ElementoPrueba("1710034065");
+   ElementoPrueba* b = new ElementoPrueba("1710099999");
+   trie->insertar(a);
+   trie->insertar(b);
+   std::string impreso;
+   {
+      CapturaSalidaTrie captura;
+      trie->imprimir();
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "(raíz)\n"
+                    "└── 17100\n"
+                    "    ├── 34065 → 1710034065\n"
+                    "    └── 99999 → 1710099999\n");
+   CHECK(trie->contarNodos() == 4);
+   delete trie;
+   delete a;
+   delete b;
+}

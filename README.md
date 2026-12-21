@@ -115,7 +115,7 @@ El grafo no es dirigido ni tiene pesos, y se arma con los datos del sistema cada
 | `Feriados`                                          | `include/` y `src/` | Feriados nacionales de Ecuador (fijos, Carnaval y Viernes Santo) |
 | `SistemaAsistencia`                                 | `include/` y `src/` | Lógica principal del sistema                              |
 | `Menu`                                              | `include/` y `src/` | Interacción con el usuario: pide datos, llama a las clases y muestra resultados |
-| `VentanaGrafica`                                    | `include/` y `src/` | Ventana de Windows que dibuja el árbol y el grafo, y lectura de la tarjeta gráfica |
+| `VentanaGrafica`                                    | `include/` y `src/` | Ventana de Windows que dibuja el árbol, el trie y el grafo, y lectura de la tarjeta gráfica |
 | `ArchivoRegistros`                                  | `include/` y `src/` | Guarda las acciones en `registros.txt` y las vuelve a cargar al iniciar |
 | `Ordenamiento`                                      | `include/` y `src/` | Shellsort de las asistencias por fecha y hora             |
 | `Teclado`                                           | `include/` y `src/` | Lectura tecla por tecla de números, aulas, opciones y s/n |
@@ -225,7 +225,8 @@ Opción ›
   1. Buscar profesor por cédula (árbol binario y recorridos): busca la cédula en el árbol, dice cuántas
      comparaciones hizo, dibuja el árbol con sus recorridos preorden, inorden y postorden, y ofrece abrirlo en una
      ventana.
-  2. Cédulas en orden (trie y ordenamiento radix): dibuja el trie y muestra las cédulas ordenadas.
+  2. Cédulas en orden (trie y ordenamiento radix): dibuja el trie, muestra las cédulas ordenadas y ofrece abrir el
+     trie en una ventana.
   3. Comparar métodos de búsqueda (secuencial, binaria y árbol): la misma cédula con los tres métodos y cuántas
      comparaciones hizo cada uno.
   4. Asistencias en orden (Shellsort por fecha y hora): las asistencias antes (en el orden en que se registraron) y
@@ -239,8 +240,12 @@ Opción ›
 
 ## Ventana gráfica
 
-Las opciones 1 y 7 de «Consultas avanzadas» imprimen primero en la consola y luego preguntan
-«¿Abrir en ventana? (s/n)».
+Las opciones 1 (árbol), 2 (trie) y 7 (grafo) de «Consultas avanzadas» imprimen primero en la consola y luego
+preguntan «¿Abrir en ventana? (s/n)».
+
+- **Trie:** los mismos nodos que en la consola (los dígitos sin bifurcación van juntos en una caja). Cada fila es un
+  dígito más del camino: arriba la raíz y abajo las hojas, donde termina cada cédula, que se escribe debajo de su
+  caja. De izquierda a derecha, las hojas quedan en orden: es el ordenamiento radix.
 
 - El dibujo y los textos se adaptan al tamaño de la ventana: se puede arrastrar el borde o maximizar. Si un texto no cabe, se achica la letra en vez de cortarlo.
 - La ventana tiene un tamaño mínimo para que el dibujo siga legible.
