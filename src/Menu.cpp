@@ -604,7 +604,8 @@ void Menu::abrirTrieEnVentana(void)
    int* padres = new int[total];
    trie->obtenerNodos(etiquetas, claves, niveles, padres);
 
-   ventana->mostrarTrie(etiquetas, claves, niveles, padres, total);
+   // Paso 46: la ventana ubica cada nodo con su padre; los niveles solo los pide obtenerNodos
+   ventana->mostrarTrie(etiquetas, claves, padres, total);
 
    delete[] etiquetas;
    delete[] claves;

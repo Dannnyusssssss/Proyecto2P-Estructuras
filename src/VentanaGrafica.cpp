@@ -1,8 +1,11 @@
 // Archivo: VentanaGrafica.cpp
 // Contiene la implementación de la clase VentanaGrafica (decisiones 51, 52 y 54).
-// Es el ÚNICO archivo del proyecto que incluye <windows.h>. También usa <cstdlib> (system, para
+// Incluye <windows.h> (solo este archivo y Pantalla.cpp, regla 8). También usa <cstdlib> (system, para
 // consultar la tarjeta gráfica) y <fstream> (para leer el archivo temporal con su nombre), autorizados
 // solo aquí por la regla 8.
+// Paso 46: las medidas en píxeles (letras, grosores, márgenes, tamaño mínimo) están pensadas para una pantalla
+// normal de 96 puntos por pulgada y se escalan con los de la ventana, así se ven igual de nítidas y del mismo
+// tamaño en una pantalla de alta resolución.
 // La ventana solo dibuja: los datos le llegan ya extraídos del árbol y del grafo, y las posiciones y el
 // tamaño de la letra los calculan los métodos static, que tienen pruebas de unidad.
 
@@ -27,10 +30,12 @@
 
 // Empieza en modo básico (hasta que detectarTarjeta diga otra cosa) y sin datos que dibujar.
 VentanaGrafica::VentanaGrafica()
-   : modoAvanzado(false), dibujoActual(DIBUJO_ARBOL), textos(nullptr), totalTextos(0), niveles(nullptr),
-     padres(nullptr), clavesTrie(nullptr), altura(0), origenes(nullptr), destinos(nullptr), totalAristas(0), grupos(nullptr),
-     nivelesBfs(nullptr), seleccionado(-1)
+   : modoAvanzado(false), dibujoActual(DIBUJO_ARBOL), dpi(DPI_BASE), textos(nullptr), totalTextos(0),
+     niveles(nullptr), padres(nullptr), clavesTrie(nullptr), altura(0), origenes(nullptr), destinos(nullptr),
+     totalAristas(0), grupos(nullptr), nivelesBfs(nullptr), seleccionado(-1)
 {
+   // Paso 46: se avisa antes de crear cualquier ventana, porque Windows solo lo toma en cuenta desde ese momento
+   declararDpi();
 }
 
 // Los punteros de datos son de quien llamó a mostrarArbol o mostrarGrafo: aquí no se libera nada.
@@ -91,8 +96,8 @@ void VentanaGrafica::mostrarArbol(const std::string* claves, const int* niveles,
 
 // Agregado en el paso 45.
 // Igual que mostrarArbol, con los datos del trie: los punteros solo valen mientras la ventana está abierta.
-void VentanaGrafica::mostrarTrie(const std::string* etiquetas, const std::string* claves, const int* niveles,
-                                 const int* padres, int total)
+void VentanaGrafica::mostrarTrie(const std::string* etiquetas, const std::string* claves, const int* padres,
+                                 int total)
 {
    if (total < 1)
    {
@@ -103,7 +108,6 @@ void VentanaGrafica::mostrarTrie(const std::string* etiquetas, const std::string
    textos = etiquetas;
    clavesTrie = claves;
    totalTextos = total;
-   this->niveles = niveles;
    this->padres = padres;
 
    abrir();   // no vuelve hasta que se cierra la ventana
@@ -111,13 +115,11 @@ void VentanaGrafica::mostrarTrie(const std::string* etiquetas, const std::string
    textos = nullptr;
    clavesTrie = nullptr;
    totalTextos = 0;
-   this->niveles = nullptr;
    this->padres = nullptr;
 #else
    // Fuera de Windows no hay ventana; se marcan como usados para no generar warnings
    (void)etiquetas;
    (void)claves;
-   (void)niveles;
    (void)padres;
 #endif
 }
@@ -162,11 +164,11 @@ void VentanaGrafica::mostrarGrafo(const std::string* nombres, int totalVertices,
 #endif
 }
 
-// Agregado en el paso 45.
-// Dos pasadas sobre el preorden: la primera numera las hojas de izquierda a derecha y la segunda, de atrás hacia
+// Agregado en el paso 45 (paso 46: se llamaba columnasTrie).
+// Dos pasadas sobre el preorden: la primera numera las hojas de arriba hacia abajo y la segunda, de atrás hacia
 // adelante, le pasa a cada padre la primera y la última hoja de sus hijos (en preorden los hijos van después del
 // padre, así que al llegar a un nodo ya se conocen todas sus hojas).
-int VentanaGrafica::columnasTrie(const int* padres, int total, int* medios)
+int VentanaGrafica::filasTrie(const int* padres, int total, int* medios)
 {
    if (total < 1)
    {
@@ -188,7 +190,7 @@ int VentanaGrafica::columnasTrie(const int* padres, int total, int* medios)
       }
    }
 
-   // Primera pasada: las hojas reciben columnas seguidas, en el orden del radix
+   // Primera pasada: las hojas reciben filas seguidas, en el orden del radix
    int hojas = 0;
    for (int i = 0; i < total; i++)
    {
@@ -228,6 +230,35 @@ int VentanaGrafica::columnasTrie(const int* padres, int total, int* medios)
    delete[] primera;
    delete[] ultima;
    return hojas;
+}
+
+// Agregado en el paso 46.
+// Una sola pasada: en preorden el padre siempre va antes que sus hijos, así que su columna ya está calculada.
+int VentanaGrafica::columnasTrie(const int* padres, int total, int* columnas)
+{
+   int usadas = 0;   // la columna más alta más uno
+   for (int i = 0; i < total; i++)
+   {
+      int padre = *(padres + i);
+      // La raíz (sin padre) va en la columna 0; los demás, una más que su padre
+      *(columnas + i) = (padre < 0) ? 0 : *(columnas + padre) + 1;
+      if (*(columnas + i) + 1 > usadas)
+      {
+         usadas = *(columnas + i) + 1;
+      }
+   }
+   return usadas;
+}
+
+// Agregado en el paso 46.
+// Regla de tres con redondeo: se suma la mitad de 96 antes de dividir para no cortar los decimales hacia abajo.
+int VentanaGrafica::escalarPorDpi(int valor, int dpi)
+{
+   if (dpi < 1)
+   {
+      return valor;   // sin dato del monitor: la medida queda como está
+   }
+   return (valor * dpi + DPI_BASE / 2) / DPI_BASE;
 }
 
 // Agregado en el paso 39.
@@ -304,7 +335,7 @@ int VentanaGrafica::posicionEnArea(int indice, int total, int tamano, int margen
 }
 
 // Calcula la letra que cabe a lo ancho y la que cabe a lo alto, y usa la menor de las dos.
-int VentanaGrafica::tamanoLetra(int anchoCelda, int altoCelda, int letras)
+int VentanaGrafica::tamanoLetra(int anchoCelda, int altoCelda, int letras, int dpi)
 {
    // Cada letra ocupa de ancho unos 0.6 de su alto; se cuentan 2 más para el borde de la caja
    int porAncho = anchoCelda * 10 / (6 * (letras + 2));
@@ -312,40 +343,44 @@ int VentanaGrafica::tamanoLetra(int anchoCelda, int altoCelda, int letras)
    int porAlto = altoCelda / 3;
    int letra = (porAncho < porAlto) ? porAncho : porAlto;
 
-   // Menos de 8 píxeles no se lee y más de 22 no aporta nada
-   if (letra < 8)
+   // Menos de 8 píxeles no se lee y más de 22 no aporta nada (en una pantalla normal; paso 46: se escalan)
+   int minima = escalarPorDpi(8, dpi);
+   int maxima = escalarPorDpi(22, dpi);
+   if (letra < minima)
    {
-      return 8;
+      return minima;
    }
-   if (letra > 22)
+   if (letra > maxima)
    {
-      return 22;
+      return maxima;
    }
    return letra;
 }
 
 // Agregado en el paso 34b. Igual que tamanoLetra, se usa la menor de las dos para que el título quepa
 // a lo ancho y no ocupe demasiado a lo alto.
-int VentanaGrafica::letraTitulo(int ancho, int alto, int letras)
+int VentanaGrafica::letraTitulo(int ancho, int alto, int letras, int dpi)
 {
    if (letras < 1)
    {
       letras = 1;   // evita dividir para cero con un título vacío
    }
-   // Cada letra ocupa de ancho unos 0.6 de su alto; se dejan 10 píxeles a cada lado
-   int porAncho = (ancho - 20) * 10 / (6 * letras);
+   // Cada letra ocupa de ancho unos 0.6 de su alto; se dejan 10 píxeles a cada lado (escalados, paso 46)
+   int porAncho = (ancho - escalarPorDpi(20, dpi)) * 10 / (6 * letras);
    // Un veinteavo del alto: con 500 píxeles de alto, letra de 25 (se recorta a 24)
    int porAlto = alto / 20;
    int letra = (porAncho < porAlto) ? porAncho : porAlto;
 
-   // Menos de 10 píxeles no se lee como título y más de 24 no aporta nada
-   if (letra < 10)
+   // Menos de 10 píxeles no se lee como título y más de 24 no aporta nada (escalados, paso 46)
+   int minima = escalarPorDpi(10, dpi);
+   int maxima = escalarPorDpi(24, dpi);
+   if (letra < minima)
    {
-      return 10;
+      return minima;
    }
-   if (letra > 24)
+   if (letra > maxima)
    {
-      return 24;
+      return maxima;
    }
    return letra;
 }
@@ -416,8 +451,67 @@ std::string VentanaGrafica::leerTarjetaGrafica(void)
    return nombres;
 }
 
+// Agregado en el paso 46.
+// Sin este aviso, Windows supone que el programa dibuja siempre para 96 puntos por pulgada y, en una pantalla
+// con escala de 125 % o 150 %, estira la imagen ya dibujada: se ve borrosa. Con el aviso, la ventana recibe los
+// píxeles reales y el programa escala sus medidas (escalar).
+void VentanaGrafica::declararDpi(void)
+{
+#ifdef _WIN32
+   // SetProcessDpiAwarenessContext solo existe desde Windows 10 (2017): se busca por su nombre en user32.dll en
+   // vez de llamarla directo, porque si no existiera el programa ni siquiera abriría en un Windows anterior
+   HMODULE user32 = GetModuleHandleW(L"user32.dll");
+   FARPROC funcion = (user32 != nullptr) ? GetProcAddress(user32, "SetProcessDpiAwarenessContext") : nullptr;
+   if (funcion != nullptr)
+   {
+      // GetProcAddress devuelve un puntero genérico; se convierte al tipo real de la función. El paso por
+      // void (*)(void) es la forma que el compilador acepta sin aviso para cambiar el tipo de una función
+      using TipoContexto = BOOL(WINAPI*)(DPI_AWARENESS_CONTEXT);
+      TipoContexto declarar = reinterpret_cast<TipoContexto>(reinterpret_cast<void (*)(void)>(funcion));
+      // PER_MONITOR_AWARE_V2: cada ventana sigue los puntos por pulgada de su monitor y Windows avisa con
+      // WM_DPICHANGED cuando pasa a otro. Si ya se había avisado (segunda VentanaGrafica), falla sin efecto
+      declarar(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+   }
+   else
+   {
+      // Windows anterior: solo se puede avisar que se usa la resolución del monitor principal
+      SetProcessDPIAware();
+   }
+#endif
+}
+
 // A partir de aquí, solo Windows: la ventana y el dibujo
 #ifdef _WIN32
+
+// Agregado en el paso 46.
+// GetDpiForWindow también es de Windows 10, así que se busca igual que en declararDpi. Si no existe, se pregunta
+// a la pantalla (LOGPIXELSX: puntos por pulgada a lo ancho), que da la resolución del monitor principal.
+int VentanaGrafica::dpiDeVentana(void* ventana)
+{
+   HWND destino = static_cast<HWND>(ventana);
+   HMODULE user32 = GetModuleHandleW(L"user32.dll");
+   FARPROC funcion = (user32 != nullptr) ? GetProcAddress(user32, "GetDpiForWindow") : nullptr;
+   if (funcion != nullptr)
+   {
+      using TipoDpiVentana = UINT(WINAPI*)(HWND);
+      TipoDpiVentana consultar = reinterpret_cast<TipoDpiVentana>(reinterpret_cast<void (*)(void)>(funcion));
+      int valor = static_cast<int>(consultar(destino));
+      if (valor > 0)
+      {
+         return valor;
+      }
+   }
+   HDC pantalla = GetDC(destino);
+   int valor = GetDeviceCaps(pantalla, LOGPIXELSX);
+   ReleaseDC(destino, pantalla);   // el contexto prestado se devuelve enseguida
+   return (valor > 0) ? valor : DPI_BASE;
+}
+
+// Agregado en el paso 46.
+int VentanaGrafica::escalar(int valor) const
+{
+   return escalarPorDpi(valor, dpi);
+}
 
 // Abre la ventana y no vuelve hasta que el usuario la cierra.
 void VentanaGrafica::abrir(void)
@@ -448,8 +542,27 @@ void VentanaGrafica::abrir(void)
          // Windows pregunta los límites de tamaño antes de cambiarlo: se fija el mínimo (paso 34b).
          // l apunta a la estructura que Windows rellena con esos límites
          MINMAXINFO* limites = reinterpret_cast<MINMAXINFO*>(l);
-         limites->ptMinTrackSize.x = ANCHO_MINIMO;
-         limites->ptMinTrackSize.y = ALTO_MINIMO;
+         // Paso 46: el mínimo se escala con el monitor donde está la ventana ahora
+         int dpiActual = dpiDeVentana(ventana);
+         limites->ptMinTrackSize.x = escalarPorDpi(ANCHO_MINIMO, dpiActual);
+         limites->ptMinTrackSize.y = escalarPorDpi(ALTO_MINIMO, dpiActual);
+         return 0;
+      }
+
+      case WM_DPICHANGED:
+      {
+         // Paso 46: la ventana pasó a un monitor con otra escala (o se cambió la escala de Windows).
+         // w trae los nuevos puntos por pulgada (horizontal en la mitad baja) y l, el tamaño y la posición que
+         // Windows sugiere para que la ventana conserve su tamaño a la vista; se aplican y se vuelve a dibujar
+         VentanaGrafica* dueno = reinterpret_cast<VentanaGrafica*>(GetWindowLongPtrW(ventana, GWLP_USERDATA));
+         if (dueno != nullptr)
+         {
+            dueno->dpi = LOWORD(w);
+         }
+         RECT* sugerido = reinterpret_cast<RECT*>(l);
+         SetWindowPos(ventana, nullptr, sugerido->left, sugerido->top, sugerido->right - sugerido->left,
+                      sugerido->bottom - sugerido->top, SWP_NOZORDER | SWP_NOACTIVATE);
+         InvalidateRect(ventana, nullptr, FALSE);
          return 0;
       }
 
@@ -523,6 +636,9 @@ void VentanaGrafica::abrir(void)
    }
 
    std::cout << "Ventana abierta: ciérrela (o pulse Esc en ella) para volver al menú." << std::endl;
+
+   // Paso 46: puntos por pulgada del monitor donde quedó la ventana; con ellos se escalan todas las medidas
+   dpi = dpiDeVentana(ventana);
 
    // Se guarda el puntero a este objeto dentro de la ventana antes de mostrarla, para que WM_PAINT lo
    // encuentre. La ventana de Windows no es su dueña: solo lo consulta mientras este método se ejecuta
@@ -606,8 +722,9 @@ void VentanaGrafica::dibujarContenido(void* contexto, int ancho, int alto) const
       titulo = "Trie de cédulas (ordenamiento radix)";
       letrasTitulo = LETRAS_TITULO_TRIE;
    }
-   int letra = letraTitulo(ancho, alto, letrasTitulo);
-   escribirTexto(hdc, ancho / 2, letra, letra, titulo, modoAvanzado ? RGB(31, 45, 71) : RGB(0, 0, 0), ancho - 20);
+   int letra = letraTitulo(ancho, alto, letrasTitulo, dpi);
+   escribirTexto(hdc, ancho / 2, letra, letra, titulo, modoAvanzado ? RGB(31, 45, 71) : RGB(0, 0, 0),
+                 ancho - escalar(20));
 
    if (dibujoActual == DIBUJO_ARBOL)
    {
@@ -630,26 +747,27 @@ void VentanaGrafica::dibujarArbol(void* contexto, int ancho, int alto) const
    HDC hdc = static_cast<HDC>(contexto);
    int total = totalTextos;
    // Espacio del título: dos letras y media de título, para que crezca y se achique con él (paso 34b)
-   int letraDelTitulo = letraTitulo(ancho, alto, LETRAS_TITULO_ARBOL);
+   int letraDelTitulo = letraTitulo(ancho, alto, LETRAS_TITULO_ARBOL, dpi);
    int arriba = letraDelTitulo * 5 / 2;
-   int margen = 30;    // separación mínima con los bordes de la ventana
+   int margen = escalar(30);    // separación mínima con los bordes de la ventana
 
    // Entre dos nodos del mismo nivel siempre hay al menos otro en el inorden, así que cada caja
    // puede ocupar más de una columna (1.6) sin tocar a su vecina. Las cédulas tienen 10 letras
    int anchoCelda = (total > 0) ? (ancho - 2 * margen) * 16 / (10 * total) : ancho;
    int altoCelda = (altura > 0) ? (alto - arriba) / altura : alto;
-   int letra = tamanoLetra(anchoCelda, altoCelda, 10);
+   int letra = tamanoLetra(anchoCelda, altoCelda, 10, dpi);
 
    // Si media caja es más ancha que el margen, la primera y la última caja quedarían cortadas en el borde:
    // el margen crece hasta media caja más 6 píxeles (paso 34b)
    int mediaCaja = medioAnchoCaja(letra, 10);
-   if (mediaCaja + 6 > margen)
+   if (mediaCaja + escalar(6) > margen)
    {
-      margen = mediaCaja + 6;
+      margen = mediaCaja + escalar(6);
    }
 
    // Primero las ramas, para que las cajas queden encima de las líneas
-   HPEN rama = CreatePen(PS_SOLID, modoAvanzado ? 2 : 1, modoAvanzado ? RGB(150, 165, 190) : RGB(0, 0, 0));
+   HPEN rama = CreatePen(PS_SOLID, escalar(modoAvanzado ? 2 : 1),
+                         modoAvanzado ? RGB(150, 165, 190) : RGB(0, 0, 0));
    HGDIOBJ lapizAnterior = SelectObject(hdc, rama);
    for (int i = 0; i < total; i++)
    {
@@ -667,9 +785,9 @@ void VentanaGrafica::dibujarArbol(void* contexto, int ancho, int alto) const
 
    // Letra de la etiqueta «raíz»: dos tercios de la letra de las cajas, sin bajar del mínimo legible
    int letraEtiqueta = letra * 2 / 3;
-   if (letraEtiqueta < LETRA_MINIMA)
+   if (letraEtiqueta < escalar(LETRA_MINIMA))
    {
-      letraEtiqueta = LETRA_MINIMA;
+      letraEtiqueta = escalar(LETRA_MINIMA);
    }
    for (int i = 0; i < total; i++)
    {
@@ -689,89 +807,152 @@ void VentanaGrafica::dibujarArbol(void* contexto, int ancho, int alto) const
    }
 }
 
-// Agregado en el paso 45.
-// Fila: cuántos dígitos lleva el camino (11 filas, de 0 a 10). Columna: el medio de las hojas de cada nodo, que
-// calcula columnasTrie. Todo son proporciones de la ventana, así el dibujo se adapta al cambiar su tamaño.
+// Agregado en el paso 45; rehecho en el paso 46 de izquierda a derecha.
+// Columna: la de su padre más uno (columnasTrie). Fila: el medio de las hojas de cada nodo (filasTrie), así cada
+// hoja tiene su fila y, de arriba hacia abajo, quedan en el orden del radix. Las cajas de una columna se alinean
+// a la izquierda y cada columna mide lo que su caja más ancha; entre columnas queda un espacio para las líneas.
+// Por qué ninguna línea cruza una caja: cada línea va en escalón de un padre a un hijo de la columna siguiente,
+// por la fila del padre, el espacio entre columnas y la fila del hijo; y las filas de un subárbol son seguidas,
+// así que otra caja de esas columnas nunca cae en el tramo que recorre la línea.
 void VentanaGrafica::dibujarTrie(void* contexto, int ancho, int alto) const
 {
    HDC hdc = static_cast<HDC>(contexto);
    int total = totalTextos;
-   int letraDelTitulo = letraTitulo(ancho, alto, LETRAS_TITULO_TRIE);
+   int letraDelTitulo = letraTitulo(ancho, alto, LETRAS_TITULO_TRIE, dpi);
    int arriba = letraDelTitulo * 5 / 2;   // espacio del título
-   int abajo = letraDelTitulo * 3;        // espacio de las cédulas debajo de las hojas y de la ayuda
-   int margen = 30;
-   int filas = 11;                        // la raíz y un nivel por cada uno de los 10 dígitos de una cédula
+   int abajo = letraDelTitulo * 2;        // espacio de la línea de ayuda del pie
+   int margen = escalar(20);
 
-   int* medios = new int[total];   // arreglo de este método: se libera al final
-   int hojas = columnasTrie(padres, total, medios);
+   // Arreglos de este método (se liberan al final): fila (el doble del medio) y columna de cada nodo
+   int* filas = new int[total];
+   int* columnas = new int[total];
+   int hojas = filasTrie(padres, total, filas);
+   int totalColumnas = columnasTrie(padres, total, columnas);
 
-   // Cada hoja tiene su columna; una etiqueta puede tener hasta 10 dígitos (una cédula sin bifurcaciones)
-   int anchoCelda = (ancho - 2 * margen) / hojas;
-   int altoCelda = (alto - arriba - abajo) / filas;
-   int letra = tamanoLetra(anchoCelda, altoCelda, 10);
-   // Igual que en el árbol: el margen crece si media caja no cabe en él (paso 34b)
-   int mediaCaja = medioAnchoCaja(letra, 10);
-   if (mediaCaja + 6 > margen)
+   // Texto de cada caja: «raíz», la cédula completa en las hojas (donde termina una) o los dígitos del nodo
+   std::string* cajas = new std::string[total];
+   int* letrasColumna = new int[totalColumnas];   // largo del texto más largo de cada columna
+   for (int c = 0; c < totalColumnas; c++)
    {
-      margen = mediaCaja + 6;
+      *(letrasColumna + c) = 0;
    }
-   int util = ancho - 2 * margen;   // ancho donde van las columnas
+   for (int i = 0; i < total; i++)
+   {
+      if (*(padres + i) == -1)
+      {
+         *(cajas + i) = "raíz";
+      }
+      else if (!(clavesTrie + i)->empty())
+      {
+         *(cajas + i) = *(clavesTrie + i);   // la cédula una sola vez, sin repetir aparte sus últimos dígitos
+      }
+      else
+      {
+         *(cajas + i) = *(textos + i);
+      }
+      // Se cuentan bytes, igual que dibujarCaja al medir la caja («raíz» queda con un poco de aire)
+      int largo = static_cast<int>((cajas + i)->size());
+      if (largo > *(letrasColumna + *(columnas + i)))
+      {
+         *(letrasColumna + *(columnas + i)) = largo;
+      }
+   }
 
-   // Centro de la caja del nodo i: medios[i] es el doble del medio, así que la columna k (medio 2k) queda en el
-   // centro de su parte: margen + util * (2k + 1) / (2 * hojas)
+   // Letra que cabe a lo ancho: una caja de L letras mide (6L + 10) décimos de letra (medioAnchoCaja) y entre dos
+   // columnas se deja letra y media (15 décimos) para las líneas
+   int decimos = 0;
+   for (int c = 0; c < totalColumnas; c++)
+   {
+      decimos += 6 * *(letrasColumna + c) + 10;
+   }
+   decimos += 15 * (totalColumnas - 1);
+   int porAncho = (ancho - 2 * margen) * 10 / decimos;
+   // Letra que cabe a lo alto: la caja mide 1.8 letras y cada fila tiene 4 letras de alto. Así dos cajas a media
+   // fila de distancia (un padre en el medio de dos hojas) no se tocan
+   int altoFila = (alto - arriba - abajo) / hojas;
+   int porAlto = altoFila / 4;
+   int letra = (porAncho < porAlto) ? porAncho : porAlto;
+   // Si la ventana queda muy baja o angosta, la letra se achica hasta el mínimo legible (como en el grafo) y no más
+   if (letra < escalar(LETRA_MINIMA))
+   {
+      letra = escalar(LETRA_MINIMA);
+   }
+   if (letra > escalar(22))
+   {
+      letra = escalar(22);
+   }
+
+   // Borde izquierdo de cada columna; el dibujo entero queda centrado a lo ancho
+   int espacio = letra * 3 / 2;   // entre dos columnas
+   int anchoDibujo = espacio * (totalColumnas - 1);
+   for (int c = 0; c < totalColumnas; c++)
+   {
+      anchoDibujo += 2 * medioAnchoCaja(letra, *(letrasColumna + c));
+   }
+   int* izquierdas = new int[totalColumnas];
+   *izquierdas = (ancho - anchoDibujo) / 2;
+   if (*izquierdas < margen)
+   {
+      *izquierdas = margen;   // no cabe: se empieza en el margen y la letra ya es la mínima
+   }
+   for (int c = 1; c < totalColumnas; c++)
+   {
+      *(izquierdas + c) = *(izquierdas + c - 1) + 2 * medioAnchoCaja(letra, *(letrasColumna + c - 1)) + espacio;
+   }
+
+   // Centro de la caja de cada nodo: alineada a la izquierda de su columna y en el medio de sus filas
+   // (filas[i] es el doble del medio, así que la fila k, que vale 2k, queda en el centro de su franja)
    int* xs = new int[total];
    int* ys = new int[total];
    for (int i = 0; i < total; i++)
    {
-      *(xs + i) = margen + util * (*(medios + i) + 1) / (2 * hojas);
-      *(ys + i) = arriba + posicionEnArea(*(niveles + i), filas, alto - arriba - abajo, 0);
+      *(xs + i) = *(izquierdas + *(columnas + i)) + medioAnchoCaja(letra, static_cast<int>((cajas + i)->size()));
+      *(ys + i) = arriba + altoFila * (*(filas + i) + 1) / 2;
    }
 
-   // Primero las ramas, para que las cajas queden encima de las líneas
-   HPEN rama = CreatePen(PS_SOLID, modoAvanzado ? 2 : 1, modoAvanzado ? RGB(150, 165, 190) : RGB(0, 0, 0));
+   // Primero las líneas, en escalón: del borde derecho del padre a la mitad del espacio entre columnas, de ahí a
+   // la fila del hijo y luego hasta su borde izquierdo. Los hermanos comparten el tramo vertical
+   HPEN rama = CreatePen(PS_SOLID, escalar(modoAvanzado ? 2 : 1),
+                         modoAvanzado ? RGB(150, 165, 190) : RGB(0, 0, 0));
    HGDIOBJ lapizAnterior = SelectObject(hdc, rama);
    for (int i = 0; i < total; i++)
    {
       int padre = *(padres + i);
       if (padre != -1)
       {
-         MoveToEx(hdc, *(xs + padre), *(ys + padre), nullptr);
-         LineTo(hdc, *(xs + i), *(ys + i));
+         int xPadre = *(xs + padre) + medioAnchoCaja(letra, static_cast<int>((cajas + padre)->size()));
+         int xHijo = *(izquierdas + *(columnas + i));
+         int xEscalon = xHijo - espacio / 2;
+         MoveToEx(hdc, xPadre, *(ys + padre), nullptr);
+         LineTo(hdc, xEscalon, *(ys + padre));
+         LineTo(hdc, xEscalon, *(ys + i));
+         LineTo(hdc, xHijo, *(ys + i));
       }
    }
    SelectObject(hdc, lapizAnterior);
    DeleteObject(rama);
 
-   // Cajas: la raíz dice «raíz»; las demás, sus dígitos. Donde termina una cédula se escribe debajo completa
-   int letraEtiqueta = letra * 2 / 3;
-   if (letraEtiqueta < LETRA_MINIMA)
-   {
-      letraEtiqueta = LETRA_MINIMA;
-   }
-   unsigned long colorTexto = modoAvanzado ? RGB(31, 45, 71) : RGB(0, 0, 0);
+   // Cajas: raíz más oscura (invertida en blanco y negro), hojas en verde y nodos intermedios en azul
    for (int i = 0; i < total; i++)
    {
       bool esRaiz = *(padres + i) == -1;
       bool esClave = !(clavesTrie + i)->empty();   // aquí termina una cédula
-      // Raíz más oscura, hojas en verde y nodos intermedios en azul (en modo básico, blanco y negro)
       unsigned long color = esRaiz ? RGB(24, 64, 130) : (esClave ? RGB(40, 140, 90) : RGB(46, 111, 204));
-      dibujarCaja(hdc, *(xs + i), *(ys + i), letra, esRaiz ? "raíz" : *(textos + i), color, true, 1, esRaiz);
-      if (esClave)
-      {
-         // Media caja más media etiqueta hacia abajo; si no cabe en la columna, escribirTexto achica la letra
-         escribirTexto(hdc, *(xs + i), *(ys + i) + letra * 9 / 10 + letraEtiqueta * 2 / 3, letraEtiqueta,
-                       *(clavesTrie + i), colorTexto, anchoCelda);
-      }
+      dibujarCaja(hdc, *(xs + i), *(ys + i), letra, *(cajas + i), color, true, 1, esRaiz);
    }
 
    // Ayuda al pie: qué muestra el orden de las hojas
    escribirTexto(hdc, ancho / 2, alto - letraDelTitulo, letraDelTitulo * 3 / 4,
-                 "De izquierda a derecha, las cédulas quedan ordenadas (radix por el dígito más significativo)",
-                 colorTexto, ancho - 20);
+                 "De arriba hacia abajo, las cédulas quedan ordenadas (radix por el dígito más significativo)",
+                 modoAvanzado ? RGB(31, 45, 71) : RGB(0, 0, 0), ancho - escalar(20));
 
+   delete[] filas;
+   delete[] columnas;
+   delete[] cajas;
+   delete[] letrasColumna;
+   delete[] izquierdas;
    delete[] xs;
    delete[] ys;
-   delete[] medios;
 }
 
 // Agregado en el paso 39.
@@ -782,7 +963,7 @@ void VentanaGrafica::calcularPosiciones(int ancho, int alto, int* xs, int* ys, i
 {
    int total = totalTextos;
    // Debajo del título va una línea de ayuda (lo que se ve y qué hacer) y luego los nombres de las columnas
-   int letraDelTitulo = letraTitulo(ancho, alto, LETRAS_TITULO_GRAFO);
+   int letraDelTitulo = letraTitulo(ancho, alto, LETRAS_TITULO_GRAFO, dpi);
    letraColumna = letraDelTitulo * 4 / 5;
    yColumnas = 3 * letraDelTitulo + letraColumna / 2;
    int arriba = yColumnas + letraColumna + letraDelTitulo / 2;
@@ -825,7 +1006,7 @@ void VentanaGrafica::calcularPosiciones(int ancho, int alto, int* xs, int* ys, i
       }
    }
    int altoFila = (filas > 0) ? (alto - arriba) / filas : alto;
-   letra = tamanoLetra(ancho / 3, altoFila * 2 / 3, letras);
+   letra = tamanoLetra(ancho / 3, altoFila * 2 / 3, letras, dpi);
 
    // Centro de cada caja: la columna divide el ancho en tres y la fila divide el alto que queda
    for (int i = 0; i < total; i++)
@@ -931,15 +1112,16 @@ void VentanaGrafica::dibujarGrafo(void* contexto, int ancho, int alto) const
               (modoAvanzado ? ", cada uno de un color." : ", marcados G1, G2...") +
               " Clic en un vértice: ver lo que alcanza su BFS.";
    }
-   escribirTexto(hdc, ancho / 2, yColumnas - letraColumna, letraColumna * 3 / 4, ayuda, colorTexto, ancho - 20);
+   escribirTexto(hdc, ancho / 2, yColumnas - letraColumna, letraColumna * 3 / 4, ayuda, colorTexto,
+                 ancho - escalar(20));
 
    // Nombres de las columnas, cada uno con un tercio del ancho para no cortarse
    escribirTexto(hdc, posicionEnArea(COLUMNA_PROFESOR, 3, ancho, 0), yColumnas, letraColumna, "Profesores",
-                 colorTexto, ancho / 3 - 10);
+                 colorTexto, ancho / 3 - escalar(10));
    escribirTexto(hdc, posicionEnArea(COLUMNA_NRC, 3, ancho, 0), yColumnas, letraColumna, "NRC", colorTexto,
-                 ancho / 3 - 10);
+                 ancho / 3 - escalar(10));
    escribirTexto(hdc, posicionEnArea(COLUMNA_AULA, 3, ancho, 0), yColumnas, letraColumna, "Aulas", colorTexto,
-                 ancho / 3 - 10);
+                 ancho / 3 - escalar(10));
 
    // Aristas primero, para que las cajas tapen las puntas
    for (int k = 0; k < totalAristas; k++)
@@ -949,13 +1131,13 @@ void VentanaGrafica::dibujarGrafo(void* contexto, int ancho, int alto) const
       // Profesor con aula directo (columnas 0 y 2): clase sin NRC
       bool sinNrc = (columnaDe(*(textos + i)) != COLUMNA_NRC) && (columnaDe(*(textos + j)) != COLUMNA_NRC);
 
-      int grosor = 1;
+      int grosor = escalar(1);
       unsigned long color = RGB(0, 0, 0);   // modo básico: negro
       if (vistaBfs)
       {
          // Resaltada si el BFS llegó a sus dos extremos; las demás, finas y grises
          bool resaltada = *(nivel + i) >= 0 && *(nivel + j) >= 0;
-         grosor = resaltada ? 3 : 1;
+         grosor = escalar(resaltada ? 3 : 1);
          if (modoAvanzado)
          {
             color = resaltada ? RGB(214, 110, 20) : RGB(200, 206, 214);
@@ -963,10 +1145,10 @@ void VentanaGrafica::dibujarGrafo(void* contexto, int ancho, int alto) const
       }
       else if (modoAvanzado)
       {
-         grosor = 2;
+         grosor = escalar(2);
          color = colorGrupo(grupos != nullptr ? *(grupos + i) : -1);   // los dos extremos son del mismo grupo
       }
-      // Windows solo dibuja punteadas las líneas de 1 píxel
+      // Windows solo dibuja punteadas las líneas de 1 píxel: esa no se escala (paso 46)
       HPEN lapiz = sinNrc ? CreatePen(PS_DOT, 1, color) : CreatePen(PS_SOLID, grosor, color);
       HGDIOBJ lapizAnterior = SelectObject(hdc, lapiz);
       MoveToEx(hdc, *(xs + i), *(ys + i), nullptr);
@@ -997,9 +1179,9 @@ void VentanaGrafica::dibujarGrafo(void* contexto, int ancho, int alto) const
 
    // Cajas y su etiqueta encima. Profesores con esquinas redondeadas: se distinguen también en blanco y negro
    int letraEtiqueta = letra * 2 / 3;
-   if (letraEtiqueta < LETRA_MINIMA)
+   if (letraEtiqueta < escalar(LETRA_MINIMA))
    {
-      letraEtiqueta = LETRA_MINIMA;
+      letraEtiqueta = escalar(LETRA_MINIMA);
    }
    for (int i = 0; i < total; i++)
    {
@@ -1065,7 +1247,7 @@ void VentanaGrafica::dibujarCaja(void* contexto, int x, int y, int letra, std::s
    HBRUSH relleno = CreateSolidBrush(modoAvanzado ? color : (negra ? RGB(0, 0, 0) : RGB(255, 255, 255)));
    // Borde de 1 píxel del mismo color; si se pide más grueso (resaltar, paso 39), en un tono oscuro
    unsigned long colorBorde = (grosorBorde > 1) ? RGB(31, 45, 71) : (modoAvanzado ? color : RGB(0, 0, 0));
-   HPEN borde = CreatePen(PS_SOLID, grosorBorde, colorBorde);
+   HPEN borde = CreatePen(PS_SOLID, escalar(grosorBorde), colorBorde);   // grosor escalado (paso 46)
    HGDIOBJ rellenoAnterior = SelectObject(hdc, relleno);
    HGDIOBJ bordeAnterior = SelectObject(hdc, borde);
    int curva = redondeada ? letra : 0;   // con 0 las esquinas quedan rectas
@@ -1104,14 +1286,15 @@ void VentanaGrafica::escribirTexto(void* contexto, int x, int y, int letra, std:
    SIZE medida;
    while (true)
    {
-      // El alto negativo indica la altura de la letra en píxeles, sin el espacio entre líneas
+      // El alto negativo indica la altura de la letra en píxeles, sin el espacio entre líneas.
+      // CLEARTYPE_QUALITY suaviza los bordes de las letras con los subpíxeles de la pantalla
       fuente = CreateFontW(-letra, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
                            OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
                            DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
       fuenteAnterior = SelectObject(hdc, fuente);
       GetTextExtentPoint32W(hdc, ancho, largo, &medida);
       bool cabe = anchoMaximo <= 0 || medida.cx <= anchoMaximo;
-      if (cabe || letra <= LETRA_MINIMA)
+      if (cabe || letra <= escalar(LETRA_MINIMA))   // el mínimo legible también se escala (paso 46)
       {
          break;   // esta fuente se queda para escribir
       }

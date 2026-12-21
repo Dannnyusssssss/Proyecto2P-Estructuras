@@ -243,12 +243,15 @@ Opción ›
 Las opciones 1 (árbol), 2 (trie) y 7 (grafo) de «Consultas avanzadas» imprimen primero en la consola y luego
 preguntan «¿Abrir en ventana? (s/n)».
 
-- **Trie:** los mismos nodos que en la consola (los dígitos sin bifurcación van juntos en una caja). Cada fila es un
-  dígito más del camino: arriba la raíz y abajo las hojas, donde termina cada cédula, que se escribe debajo de su
-  caja. De izquierda a derecha, las hojas quedan en orden: es el ordenamiento radix.
+- **Trie:** se lee de izquierda a derecha, con los mismos nodos que en la consola (los dígitos sin bifurcación van
+  juntos en una caja). La raíz está a la izquierda y cada nivel de dígitos ocupa una columna hacia la derecha. Cada
+  hoja tiene su propia fila, en la columna donde empiezan sus dígitos, y su caja muestra la cédula completa. De
+  arriba hacia abajo, las cédulas quedan en orden: es el ordenamiento radix.
 
 - El dibujo y los textos se adaptan al tamaño de la ventana: se puede arrastrar el borde o maximizar. Si un texto no cabe, se achica la letra en vez de cortarlo.
 - La ventana tiene un tamaño mínimo para que el dibujo siga legible.
+- Se ve nítida en pantallas de alta resolución (escala de 125 %, 150 % o más): letras, líneas, márgenes y tamaño
+  mínimo se ajustan a la escala del monitor, también al pasar la ventana a otro monitor.
 - Se cierra con la X o con **Esc**. El menú espera hasta que se cierre.
 - Al iniciar, el programa lee el nombre de la tarjeta gráfica y elige el modo: **avanzado** (en color) si es NVIDIA, AMD o Radeon, y **básico** (blanco y negro) en los demás casos.
 

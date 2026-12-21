@@ -197,17 +197,17 @@ TEST_CASE("VentanaGrafica_colorGrupo_distintosYCiclo")
 }
 
 // ---------------------------------------------------------------------
-// Columnas del trie (paso 45)
+// Filas y columnas del trie (pasos 45 y 46)
 // ---------------------------------------------------------------------
 
-// Verifica columnasTrie con los 10 nodos de las 7 cédulas (los de Trie::obtenerNodos): las 7 hojas reciben las
-// columnas 0 a 6 (medio 0, 2, 4... 12); «0» queda en el medio de sus hojas 0 a 2 (0 + 2 = 2), «1» en el de 3 a 5
-// (8) y la raíz en el medio de todas (0 + 6 = 6).
-TEST_CASE("VentanaGrafica_columnasTrie_sieteCedulas")
+// Verifica filasTrie con los 10 nodos de las 7 cédulas (los de Trie::obtenerNodos): las 7 hojas reciben las
+// filas 0 a 6 (medio 0, 2, 4... 12), de arriba hacia abajo en el orden del radix; «0» queda en el medio de sus
+// hojas 0 a 2 (0 + 2 = 2), «1» en el de 3 a 5 (8) y la raíz en el medio de todas (0 + 6 = 6).
+TEST_CASE("VentanaGrafica_filasTrie_sieteCedulas")
 {
    int padres[10] = {-1, 0, 1, 1, 1, 0, 5, 5, 5, 0};
    int medios[10];
-   CHECK(VentanaGrafica::columnasTrie(padres, 10, medios) == 7);
+   CHECK(VentanaGrafica::filasTrie(padres, 10, medios) == 7);
    int esperados[10] = {6, 2, 0, 2, 4, 8, 6, 8, 10, 12};
    for (int i = 0; i < 10; i++)
    {
@@ -215,20 +215,108 @@ TEST_CASE("VentanaGrafica_columnasTrie_sieteCedulas")
    }
 }
 
-// Verifica los límites: sin nodos no hay hojas; un solo nodo es su propia hoja (columna 0); una cadena raíz -> hoja
-// deja a los dos en la misma columna.
-TEST_CASE("VentanaGrafica_columnasTrie_limites")
+// Verifica los límites: sin nodos no hay hojas; un solo nodo es su propia hoja (fila 0); una cadena raíz -> hoja
+// deja a los dos en la misma fila.
+TEST_CASE("VentanaGrafica_filasTrie_limites")
 {
    int medios[2] = {-9, -9};
-   CHECK(VentanaGrafica::columnasTrie(nullptr, 0, medios) == 0);
+   CHECK(VentanaGrafica::filasTrie(nullptr, 0, medios) == 0);
    CHECK(*medios == -9);   // no escribe nada
 
    int soloRaiz[1] = {-1};
-   CHECK(VentanaGrafica::columnasTrie(soloRaiz, 1, medios) == 1);
+   CHECK(VentanaGrafica::filasTrie(soloRaiz, 1, medios) == 1);
    CHECK(*medios == 0);
 
    int cadena[2] = {-1, 0};
-   CHECK(VentanaGrafica::columnasTrie(cadena, 2, medios) == 1);
+   CHECK(VentanaGrafica::filasTrie(cadena, 2, medios) == 1);
    CHECK(*(medios + 0) == 0);
    CHECK(*(medios + 1) == 0);
+}
+
+// Verifica columnasTrie con las 7 cédulas: la raíz en la columna 0, «0», «1» y la hoja 2401178906 (hijos de la
+// raíz) en la 1, y las demás hojas en la 2, aunque sus cédulas tengan 10 dígitos: cada hoja va en la columna donde
+// empiezan sus dígitos, no al final. Se usan 3 columnas.
+TEST_CASE("VentanaGrafica_columnasTrie_sieteCedulas")
+{
+   int padres[10] = {-1, 0, 1, 1, 1, 0, 5, 5, 5, 0};
+   int columnas[10];
+   CHECK(VentanaGrafica::columnasTrie(padres, 10, columnas) == 3);
+   int esperadas[10] = {0, 1, 2, 2, 2, 1, 2, 2, 2, 1};
+   for (int i = 0; i < 10; i++)
+   {
+      CHECK(*(columnas + i) == *(esperadas + i));
+   }
+}
+
+// Verifica un prefijo común largo (1710034065 y 1710099999: raíz, «17100» y dos hojas): el nodo «17100» va en la
+// columna 1 aunque tenga 5 dígitos y sus dos hojas en la 2. Así toda línea une columnas vecinas.
+TEST_CASE("VentanaGrafica_columnasTrie_prefijoComun")
+{
+   int padres[4] = {-1, 0, 1, 1};
+   int columnas[4];
+   CHECK(VentanaGrafica::columnasTrie(padres, 4, columnas) == 3);
+   CHECK(*(columnas + 0) == 0);
+   CHECK(*(columnas + 1) == 1);
+   CHECK(*(columnas + 2) == 2);
+   CHECK(*(columnas + 3) == 2);
+}
+
+// Verifica los límites: sin nodos no se usa ninguna columna ni se escribe nada; un solo nodo usa la columna 0; una
+// cadena raíz -> hoja usa dos.
+TEST_CASE("VentanaGrafica_columnasTrie_limites")
+{
+   int columnas[2] = {-9, -9};
+   CHECK(VentanaGrafica::columnasTrie(nullptr, 0, columnas) == 0);
+   CHECK(*columnas == -9);
+
+   int soloRaiz[1] = {-1};
+   CHECK(VentanaGrafica::columnasTrie(soloRaiz, 1, columnas) == 1);
+   CHECK(*columnas == 0);
+
+   int cadena[2] = {-1, 0};
+   CHECK(VentanaGrafica::columnasTrie(cadena, 2, columnas) == 2);
+   CHECK(*(columnas + 0) == 0);
+   CHECK(*(columnas + 1) == 1);
+}
+
+// ---------------------------------------------------------------------
+// Escalado por puntos por pulgada (paso 46)
+// ---------------------------------------------------------------------
+
+// Verifica la regla de tres: 96 puntos por pulgada (100 %) no cambia la medida; 120 (125 %), 144 (150 %) y
+// 192 (200 %) la multiplican por 1.25, 1.5 y 2. 12.5 se redondea a 13 (se suma media unidad antes de dividir).
+TEST_CASE("VentanaGrafica_escalarPorDpi_escalasComunes")
+{
+   CHECK(VentanaGrafica::escalarPorDpi(10, 96) == 10);
+   CHECK(VentanaGrafica::escalarPorDpi(10, 120) == 13);
+   CHECK(VentanaGrafica::escalarPorDpi(10, 144) == 15);
+   CHECK(VentanaGrafica::escalarPorDpi(10, 192) == 20);
+   CHECK(VentanaGrafica::escalarPorDpi(480, 144) == 720);   // ancho mínimo de la ventana a 150 %
+   CHECK(VentanaGrafica::escalarPorDpi(1, 144) == 2);       // 1.5 se redondea hacia arriba
+}
+
+// Verifica los límites: una medida 0 sigue en 0 y un dpi 0 o negativo (sin dato del monitor) deja la medida igual.
+TEST_CASE("VentanaGrafica_escalarPorDpi_limites")
+{
+   CHECK(VentanaGrafica::escalarPorDpi(0, 192) == 0);
+   CHECK(VentanaGrafica::escalarPorDpi(8, 0) == 8);
+   CHECK(VentanaGrafica::escalarPorDpi(8, -5) == 8);
+}
+
+// Verifica que los topes de la letra se escalan: a 200 % la letra más grande es 44 (22 x 2) y la más pequeña 16
+// (8 x 2); a 150 %, 12. Sin dpi (o con 96) da lo mismo que antes del paso 46.
+TEST_CASE("VentanaGrafica_tamanoLetra_conDpi")
+{
+   CHECK(VentanaGrafica::tamanoLetra(4000, 4000, 10, 192) == 44);
+   CHECK(VentanaGrafica::tamanoLetra(10, 500, 10, 192) == 16);
+   CHECK(VentanaGrafica::tamanoLetra(10, 500, 10, 144) == 12);
+   CHECK(VentanaGrafica::tamanoLetra(144, 500, 10, 96) == VentanaGrafica::tamanoLetra(144, 500, 10));
+}
+
+// Verifica que los topes del título se escalan: a 200 % va de 20 a 48 en lugar de 10 a 24.
+TEST_CASE("VentanaGrafica_letraTitulo_conDpi")
+{
+   CHECK(VentanaGrafica::letraTitulo(4000, 2000, 38, 192) == 48);
+   CHECK(VentanaGrafica::letraTitulo(100, 100, 38, 192) == 20);
+   CHECK(VentanaGrafica::letraTitulo(2000, 500, 38, 96) == VentanaGrafica::letraTitulo(2000, 500, 38));
 }

@@ -1,6 +1,7 @@
 // Archivo: VentanaGrafica.h
 // Contiene la declaración de la clase VentanaGrafica, que dibuja el árbol, el trie (paso 45) y el grafo en una
-// ventana de Windows y lee el nombre de la tarjeta gráfica (decisiones 51, 52 y 54).
+// ventana de Windows y lee el nombre de la tarjeta gráfica (decisiones 51, 52 y 54). Paso 46: nítida en
+// pantallas de alta resolución (todo se escala con los puntos por pulgada de la ventana).
 
 #if !defined(__Proyecto_VentanaGrafica_h)
 #define __Proyecto_VentanaGrafica_h
@@ -17,6 +18,8 @@ class VentanaGrafica
 {
 public:
    // Crea la ventana en modo básico y sin datos. La tarjeta se consulta aparte, con detectarTarjeta().
+   // Paso 46: también le avisa a Windows que el programa dibuja según la resolución de cada monitor, para que
+   // no estire las ventanas (se verían borrosas). Se crea una sola vez, al iniciar el programa.
    VentanaGrafica();
 
    // No libera nada: los arreglos que recibe son de quien llama.
@@ -40,14 +43,14 @@ public:
    // Con total menor que 1 (o fuera de Windows) vuelve enseguida sin abrir nada.
    void mostrarArbol(const std::string* claves, const int* niveles, const int* padres, int total, int altura);
 
-   // Agregado en el paso 45: abre la ventana con el trie de cédulas y no vuelve hasta que el usuario la cierra.
-   // Recibe los total nodos del dibujo en preorden, como los entrega Trie::obtenerNodos: los dígitos de cada uno,
-   // la clave completa si ahí termina una ("" si no), cuántos dígitos lleva el camino (su fila) y la posición de
-   // su padre (-1 la raíz). Las hojas van de izquierda a derecha en ese orden, que es el del radix, y debajo de
-   // cada una se escribe su cédula. No guarda ni libera los arreglos.
+   // Agregado en el paso 45 (paso 46: de izquierda a derecha): abre la ventana con el trie de cédulas y no vuelve
+   // hasta que el usuario la cierra. Recibe los total nodos del dibujo en preorden, como los entrega
+   // Trie::obtenerNodos: los dígitos de cada uno, la clave completa si ahí termina una ("" si no) y la posición de
+   // su padre (-1 la raíz). La raíz va a la izquierda, cada nivel en una columna hacia la derecha y cada hoja en su
+   // propia fila, de arriba hacia abajo en ese orden, que es el del radix; la caja de cada hoja dice su cédula
+   // completa. No guarda ni libera los arreglos.
    // Con total menor que 1 (o fuera de Windows) vuelve enseguida sin abrir nada.
-   void mostrarTrie(const std::string* etiquetas, const std::string* claves, const int* niveles, const int* padres,
-                    int total);
+   void mostrarTrie(const std::string* etiquetas, const std::string* claves, const int* padres, int total);
 
    // Abre la ventana con el grafo y no vuelve hasta que el usuario la cierra.
    // Recibe los nombres de los totalVertices vértices y totalAristas aristas, cada una como el par
@@ -71,27 +74,39 @@ public:
    // adapta solo cuando la ventana cambia. Si total es menor que 1 devuelve el centro del área.
    static int posicionEnArea(int indice, int total, int tamano, int margen);
 
+   // Agregado en el paso 46: convierte una medida pensada para una pantalla normal (96 puntos por pulgada) a la
+   // de una pantalla con dpi puntos por pulgada, redondeando: con 144 (escala 150 %), 10 píxeles pasan a 15.
+   // Con dpi menor que 1 devuelve el valor sin cambios.
+   static int escalarPorDpi(int valor, int dpi);
+
    // Devuelve el alto de letra en píxeles (entre 8 y 22) con el que un texto de esa cantidad de letras
-   // cabe en una celda de anchoCelda x altoCelda.
-   static int tamanoLetra(int anchoCelda, int altoCelda, int letras);
+   // cabe en una celda de anchoCelda x altoCelda. Paso 46: los límites 8 y 22 se escalan con dpi.
+   static int tamanoLetra(int anchoCelda, int altoCelda, int letras, int dpi = 96);
 
    // Agregado en el paso 34b: devuelve el alto de letra (entre 10 y 24) de un título de esa cantidad de
    // letras en una ventana de ancho x alto. Crece y se achica con la ventana: es la menor entre la letra
    // con la que el título cabe a lo ancho (dejando 20 píxeles de margen) y un veinteavo del alto.
-   static int letraTitulo(int ancho, int alto, int letras);
+   // Paso 46: el margen y los límites 10 y 24 se escalan con dpi.
+   static int letraTitulo(int ancho, int alto, int letras, int dpi = 96);
 
    // Agregado en el paso 34b: devuelve la mitad del ancho, en píxeles, de la caja que dibuja dibujarCaja
    // para un texto de esa cantidad de letras con ese alto de letra (0.6 de letra por carácter más el borde).
    // Sirve para dejar margen suficiente y que ninguna caja quede cortada en el borde de la ventana.
    static int medioAnchoCaja(int letra, int letras);
 
-   // Agregado en el paso 45: posición horizontal de cada nodo del trie. Las hojas (nodos que no son padre de
-   // nadie) reciben columnas seguidas 0, 1, 2... en el orden de los arreglos (preorden) y cada nodo queda en el
-   // medio de su primera y su última hoja. Como ese medio puede caer entre dos columnas, en medios[i] se deja la
-   // SUMA de las dos (el doble del medio, siempre un entero): una hoja k vale 2k. padres está en preorden (cada
-   // padre antes que sus hijos); medios es de quien llama, con lugar para total enteros.
-   // Devuelve la cantidad de hojas (0 si total es menor que 1).
-   static int columnasTrie(const int* padres, int total, int* medios);
+   // Agregado en el paso 45 (paso 46: antes se llamaba columnasTrie, porque las hojas iban en columnas): fila de
+   // cada nodo del trie. Las hojas (nodos que no son padre de nadie) reciben filas seguidas 0, 1, 2... en el orden
+   // de los arreglos (preorden) y cada nodo queda en el medio de su primera y su última hoja. Como ese medio puede
+   // caer entre dos filas, en medios[i] se deja la SUMA de las dos (el doble del medio, siempre un entero): una
+   // hoja k vale 2k. padres está en preorden (cada padre antes que sus hijos); medios es de quien llama, con lugar
+   // para total enteros. Devuelve la cantidad de hojas (0 si total es menor que 1).
+   static int filasTrie(const int* padres, int total, int* medios);
+
+   // Agregado en el paso 46: columna de cada nodo del trie: la raíz en la 0 y cada nodo en la siguiente a la de
+   // su padre, así toda línea une columnas vecinas y ninguna atraviesa el dibujo. Una hoja queda en la columna
+   // donde empiezan sus dígitos, no al final. padres está en preorden; columnas es de quien llama, con lugar para
+   // total enteros. Devuelve cuántas columnas se usan (0 si total es menor que 1).
+   static int columnasTrie(const int* padres, int total, int* columnas);
 
    // Agregado en el paso 39: columna del grafo en la que va un vértice según su nombre: 0 si es una cédula
    // válida (profesor), 1 si empieza con "NRC " (NRC) y 2 en cualquier otro caso (aula).
@@ -112,6 +127,17 @@ private:
    // Fuera de Windows devuelve "".
    static std::string leerTarjetaGrafica(void);
 
+   // Agregado en el paso 46: le avisa a Windows que el programa dibuja según los puntos por pulgada de cada
+   // monitor (PER_MONITOR_AWARE_V2; en un Windows anterior a esa opción, SetProcessDPIAware). Fuera de Windows
+   // no hace nada.
+   static void declararDpi(void);
+
+   // Agregado en el paso 46 (solo Windows): puntos por pulgada del monitor donde está la ventana (96 = 100 %).
+   static int dpiDeVentana(void* ventana);
+
+   // Agregado en el paso 46: escalarPorDpi con los puntos por pulgada de la ventana abierta.
+   int escalar(int valor) const;
+
    // Los métodos siguientes están solo en Windows. Los parámetros ventana y contexto son tipos de Windows
    // (HWND y HDC); aquí se declaran como void* para no incluir <windows.h> en este archivo.
 
@@ -128,8 +154,9 @@ private:
    // Dibuja el árbol con los datos recibidos en mostrarArbol.
    void dibujarArbol(void* contexto, int ancho, int alto) const;
 
-   // Agregado en el paso 45: dibuja el trie con los datos recibidos en mostrarTrie: una fila por dígito (11 filas,
-   // de la raíz a la décima cifra), las hojas en orden de izquierda a derecha y la cédula debajo de cada hoja.
+   // Agregado en el paso 45 (paso 46: de izquierda a derecha): dibuja el trie con los datos recibidos en
+   // mostrarTrie: la raíz a la izquierda, una columna por nivel (columnasTrie) y una fila por hoja (filasTrie),
+   // con líneas en escalón entre columnas vecinas. La caja de cada hoja dice su cédula completa.
    void dibujarTrie(void* contexto, int ancho, int alto) const;
 
    // Dibuja el grafo en tres columnas (profesores, NRC, aulas) y una línea por cada arista. Sin vértice
@@ -166,11 +193,14 @@ private:
    static const int DIBUJO_GRAFO = 2;
    static const int DIBUJO_TRIE = 3;   // paso 45
 
-   // Paso 34b: la ventana no se puede achicar más que esto (WM_GETMINMAXINFO), para que el dibujo siga legible
+   // Paso 34b: la ventana no se puede achicar más que esto (WM_GETMINMAXINFO), para que el dibujo siga legible.
+   // Como todas las medidas de este archivo, están pensadas para 96 puntos por pulgada y se escalan (paso 46)
    static const int ANCHO_MINIMO = 480;
    static const int ALTO_MINIMO = 360;
    // Letra más pequeña que se usa al reducir un texto para que quepa
    static const int LETRA_MINIMA = 8;
+   // Paso 46: puntos por pulgada de una pantalla normal (escala 100 %), la base de todas las medidas
+   static const int DPI_BASE = 96;
    // Letras de cada título (se cuentan letras, no bytes): los usan el título y el espacio que se reserva debajo
    static const int LETRAS_TITULO_ARBOL = 38;   // "Árbol binario de búsqueda (por cédula)"
    static const int LETRAS_TITULO_GRAFO = 32;   // "Grafo de profesores, NRC y aulas"
@@ -182,12 +212,13 @@ private:
 
    bool modoAvanzado;        // true con tarjeta NVIDIA o AMD: colores, doble búfer y ramas Unicode
    int dibujoActual;         // lo que muestra la ventana: DIBUJO_ARBOL, DIBUJO_GRAFO o DIBUJO_TRIE
+   int dpi;                  // paso 46: puntos por pulgada del monitor de la ventana abierta (96 = 100 %)
 
    // Datos del dibujo. Apuntan a arreglos de quien llamó (la ventana NO es su dueña) y solo valen
    // mientras mostrarArbol o mostrarGrafo están en ejecución; al volver quedan en nullptr.
    const std::string* textos;   // claves del árbol, dígitos de los nodos del trie o nombres de los vértices
    int totalTextos;             // cuántos textos hay
-   const int* niveles;          // árbol: nivel de cada nodo; trie: cuántos dígitos lleva el camino
+   const int* niveles;          // árbol: nivel de cada nodo
    const int* padres;           // árbol y trie: posición del padre de cada nodo (-1 la raíz)
    const std::string* clavesTrie;   // trie (paso 45): clave completa de cada nodo, "" si ahí no termina una
    int altura;                  // árbol: cantidad de niveles
