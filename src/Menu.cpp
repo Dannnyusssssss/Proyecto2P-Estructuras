@@ -7,14 +7,16 @@
 
 // Archivo: Menu.cpp
 // Contiene la implementación de la clase Menu.
-// Toda la entrada se lee por líneas completas con std::getline, para que el Enter vacío
-// se pueda detectar y no queden restos en el buffer.
+// Los nombres, el aula y los vértices del grafo se leen por líneas completas con std::getline y se validan al
+// presionar Enter. La cédula, el NRC, las opciones y las respuestas s/n se leen con Teclado, que no deja
+// escribir teclas inválidas (decisión 63).
 // La fecha y la hora de cada registro no se escriben: salen del reloj de la PC (decisión 46).
 
 #include "SistemaAsistencia.h"
 #include "Menu.h"
 #include "Validador.h"
 #include "Feriados.h"
+#include "Teclado.h"
 #include <iostream>
 #include <sstream>
 #include <iomanip>
@@ -79,7 +81,6 @@ void Menu::iniciar(void)
    // ArchivoRegistros las repite con los métodos del sistema y muestra los avisos y el resumen
    registros->cargar(sistema);
 
-   std::string linea;
    while (true)
    {
       std::cout << std::endl;
@@ -90,21 +91,13 @@ void Menu::iniciar(void)
       std::cout << "0. Salir" << std::endl;
       std::cout << "Opción: ";
 
-      // Si la entrada se terminó (fin de archivo o error), no hay nada más que leer
-      if (!std::getline(std::cin, linea))
+      // Decisión 63: solo se puede presionar una tecla del 0 al 3; se toma sin Enter.
+      // -1 significa que se terminó la entrada (fin de archivo o Ctrl+C): no hay nada más que leer
+      int opcion = Teclado::leerOpcion(0, 3);
+      if (opcion == -1)
       {
          return;
       }
-
-      // El Validador comprueba que sea un número de 1 o 2 dígitos; el rango se revisa aquí
-      if (!Validador::validarOpcionMenu(linea))
-      {
-         std::cout << "Opción inválida: escriba solo el número de la opción." << std::endl;
-         continue;
-      }
-
-      // stoi es seguro: la regex garantizó que son 1 o 2 dígitos
-      int opcion = std::stoi(linea);
       if (opcion == 1)
       {
          menuAdministrador();
@@ -117,14 +110,10 @@ void Menu::iniciar(void)
       {
          menuEstructuras();
       }
-      else if (opcion == 0)
+      else   // opcion == 0: Teclado no deja elegir nada fuera del 0 al 3
       {
          std::cout << "Hasta pronto." << std::endl;
          return;
-      }
-      else
-      {
-         std::cout << "Opción fuera de rango: elija 0, 1, 2 o 3." << std::endl;
       }
    }
 }
@@ -138,7 +127,6 @@ void Menu::iniciar(void)
 // Bucle del menú de administrador: se repite hasta elegir 0 (volver).
 void Menu::menuAdministrador(void)
 {
-   std::string linea;
    while (true)
    {
       std::cout << std::endl;
@@ -151,16 +139,12 @@ void Menu::menuAdministrador(void)
       std::cout << "0. Volver" << std::endl;
       std::cout << "Opción: ";
 
-      if (!std::getline(std::cin, linea))
+      // Decisión 63: una tecla del 0 al 5, sin Enter
+      int opcion = Teclado::leerOpcion(0, 5);
+      if (opcion == -1)
       {
          return;   // se terminó la entrada
       }
-      if (!Validador::validarOpcionMenu(linea))
-      {
-         std::cout << "Opción inválida: escriba solo el número de la opción." << std::endl;
-         continue;
-      }
-      int opcion = std::stoi(linea);
 
       if (opcion == 0)
       {
@@ -263,24 +247,12 @@ void Menu::menuAdministrador(void)
                       << std::setw(2) << std::setfill('0') << (inicio + 2) << ":00" << std::endl;
          }
 
-         // Número de franja: debe pasar el Validador y estar entre 1 y 7
-         int numero = 0;
-         while (true)
+         // Número de franja (decisión 63): una tecla del 1 al 7, sin Enter
+         std::cout << "Número de franja (1-7): ";
+         int numero = Teclado::leerOpcion(1, 7);
+         if (numero == -1)
          {
-            std::cout << "Número de franja (1-7): ";
-            if (!std::getline(std::cin, linea))
-            {
-               return;
-            }
-            if (Validador::validarOpcionMenu(linea))
-            {
-               numero = std::stoi(linea);
-               if (numero >= 1 && numero <= 7)
-               {
-                  break;
-               }
-            }
-            std::cout << "Número inválido: elija una franja del 1 al 7." << std::endl;
+            return;   // se terminó la entrada
          }
 
          // Hora de inicio del bloque elegido: la franja n empieza a las 7 + 2*(n-1) horas
@@ -328,29 +300,20 @@ void Menu::menuAdministrador(void)
             continue;   // todavía no se creó ninguna FranjaHoraria ni Hora*
          }
 
-         // NRC (decisión 59): obligatorio en el menú, 5 dígitos. Es un error de formato, así que se repite
-         // la petición (decisión 62). Vacío solo se acepta al cargar líneas antiguas de registros.txt
-         std::string nrc;
-         while (true)
+         // NRC (decisión 59): obligatorio en el menú, 5 dígitos. Decisión 63: Teclado solo deja escribir dígitos,
+         // no más de 5, y Enter no confirma hasta tenerlos todos, así que no puede quedar vacío ni incompleto.
+         // Vacío solo se acepta al cargar líneas antiguas de registros.txt
+         std::cout << "NRC (5 dígitos): ";
+         std::string nrc = Teclado::leerDigitos(5);
+         if (nrc.empty())
          {
-            std::cout << "NRC (5 dígitos): ";
-            if (!std::getline(std::cin, nrc))
-            {
-               return;
-            }
-            if (Validador::validarNRC(nrc))
-            {
-               break;
-            }
-            // Enter sin escribir nada: se aclara que el NRC no se puede omitir
-            if (nrc.empty())
-            {
-               std::cout << "El NRC es obligatorio: escriba exactamente 5 dígitos." << std::endl;
-            }
-            else
-            {
-               std::cout << "NRC inválido: escriba exactamente 5 dígitos." << std::endl;
-            }
+            return;   // se terminó la entrada
+         }
+         // Protección: con Teclado siempre pasa, pero el formato lo decide Validador (regla 9)
+         if (!Validador::validarNRC(nrc))
+         {
+            std::cout << "NRC inválido: escriba exactamente 5 dígitos." << std::endl;
+            continue;
          }
 
          // Decisión 62: apenas se escribe el NRC se revisa que no sea de otro profesor. Si es de este
@@ -400,14 +363,10 @@ void Menu::menuAdministrador(void)
          }
          sistema->mostrarAsistenciaProfesor(cedula);
       }
-      else if (opcion == 5)
+      else   // opcion == 5: Teclado no deja elegir nada fuera del 0 al 5
       {
          // --- Ver profesores (con sus franjas) ---
          sistema->mostrarProfesores();
-      }
-      else
-      {
-         std::cout << "Opción fuera de rango: elija un número del 0 al 5." << std::endl;
       }
    }
 }
@@ -443,7 +402,6 @@ void Menu::menuProfesor(void)
    // del submenú: las opciones 1, 2 y 3 la usan sin volver a pedirla. Al elegir 0 se sale
    // y la variable desaparece, así que la próxima vez se vuelve a pedir la cédula.
    // No se guarda como atributo de Menu porque solo importa durante esta visita al submenú
-   std::string linea;
    while (true)
    {
       std::cout << std::endl;
@@ -454,16 +412,12 @@ void Menu::menuProfesor(void)
       std::cout << "0. Volver" << std::endl;
       std::cout << "Opción: ";
 
-      if (!std::getline(std::cin, linea))
+      // Decisión 63: una tecla del 0 al 3, sin Enter
+      int opcion = Teclado::leerOpcion(0, 3);
+      if (opcion == -1)
       {
          return;   // se terminó la entrada
       }
-      if (!Validador::validarOpcionMenu(linea))
-      {
-         std::cout << "Opción inválida: escriba solo el número de la opción." << std::endl;
-         continue;
-      }
-      int opcion = std::stoi(linea);
 
       if (opcion == 0)
       {
@@ -520,39 +474,23 @@ void Menu::menuProfesor(void)
 
          delete hora;   // el menú creó la hora con obtenerHoraActual y ya no la necesita
       }
-      else if (opcion == 3)
+      else   // opcion == 3: Teclado no deja elegir nada fuera del 0 al 3
       {
          // --- Ver mis asistencias ---
          // Usa la cédula guardada al entrar al submenú, sin volver a pedirla
          sistema->mostrarAsistenciaProfesor(cedula);
       }
-      else
-      {
-         std::cout << "Opción fuera de rango: elija un número del 0 al 3." << std::endl;
-      }
    }
 }
 
 // Agregado en la ampliación (decisión 51; ajustado en la 54).
-// Repite la pregunta hasta recibir s o n.
+// Pregunta una sola vez: Teclado solo deja presionar s o n (decisión 63).
 bool Menu::preguntarVentana(void)
 {
 #ifdef _WIN32
-   std::string respuesta;
-   while (true)
-   {
-      std::cout << "¿Abrir en ventana? (s/n): ";
-      if (!std::getline(std::cin, respuesta))
-      {
-         return false;   // se terminó la entrada
-      }
-      if (Validador::validarSiNo(respuesta))
-      {
-         break;
-      }
-      std::cout << "Respuesta inválida: escriba s o n." << std::endl;
-   }
-   return respuesta == "s" || respuesta == "S";
+   std::cout << "¿Abrir en ventana? (s/n): ";
+   // true para s o S; false para n o N y también si se terminó la entrada
+   return Teclado::leerSiNo();
 #else
    return false;   // fuera de Windows no hay ventana: el dibujo queda solo en la consola
 #endif
@@ -724,7 +662,6 @@ std::string Menu::motivoRechazo(const SistemaAsistencia* sistema, std::string ce
 // Solo consulta al sistema; no crea ni libera objetos del dominio.
 void Menu::menuEstructuras(void)
 {
-   std::string linea;
    while (true)
    {
       std::cout << std::endl;
@@ -738,17 +675,12 @@ void Menu::menuEstructuras(void)
       std::cout << "0. Volver" << std::endl;
       std::cout << "Opción: ";
 
-      if (!std::getline(std::cin, linea))
+      // Decisión 63: una tecla del 0 al 6, sin Enter
+      int opcion = Teclado::leerOpcion(0, 6);
+      if (opcion == -1)
       {
          return;   // se terminó la entrada
       }
-      // El Validador comprueba que sea un número sin ceros a la izquierda; el rango se revisa abajo
-      if (!Validador::validarOpcionMenu(linea))
-      {
-         std::cout << "Opción inválida: escriba solo el número de la opción." << std::endl;
-         continue;
-      }
-      int opcion = std::stoi(linea);
 
       if (opcion == 0)
       {
@@ -833,24 +765,12 @@ void Menu::menuEstructuras(void)
          // Paso 38b: el aula se muestra en mayúsculas en la respuesta ("a-101" -> "A-101")
          aula = Validador::enMayusculas(aula);
 
-         // Número de franja: debe pasar el Validador y estar entre 1 y 7 (igual que al asignar)
-         int numero = 0;
-         while (true)
+         // Número de franja (decisión 63): una tecla del 1 al 7, igual que al asignar
+         std::cout << "Número de franja (1-7): ";
+         int numero = Teclado::leerOpcion(1, 7);
+         if (numero == -1)
          {
-            std::cout << "Número de franja (1-7): ";
-            if (!std::getline(std::cin, linea))
-            {
-               return;
-            }
-            if (Validador::validarOpcionMenu(linea))
-            {
-               numero = std::stoi(linea);
-               if (numero >= 1 && numero <= 7)
-               {
-                  break;
-               }
-            }
-            std::cout << "Número inválido: elija una franja del 1 al 7." << std::endl;
+            return;   // se terminó la entrada
          }
 
          // La franja n empieza a las 7 + 2*(n-1) horas; se arma el texto HH:00 con cero a la izquierda
@@ -934,10 +854,7 @@ void Menu::menuEstructuras(void)
             }
          }
       }
-      else
-      {
-         std::cout << "Opción fuera de rango: elija un número del 0 al 6." << std::endl;
-      }
+      // Teclado no deja elegir nada fuera del 0 al 6, así que no hace falta un caso «fuera de rango»
    }
 }
 
@@ -948,13 +865,15 @@ void Menu::menuEstructuras(void)
 ////////////////////////////////////////////////////////////////////////
 
 // Pide la cédula hasta que el Validador la acepte como cédula ecuatoriana real.
+// Decisión 63: Teclado solo deja escribir 10 dígitos; el Validador revisa después la provincia, el tercer
+// dígito y el dígito verificador, que no se pueden saber tecla por tecla.
 std::string Menu::leerCedula(void)
 {
-   std::string cedula;
    while (true)
    {
       std::cout << "Cédula (10 dígitos): ";
-      if (!std::getline(std::cin, cedula))
+      std::string cedula = Teclado::leerDigitos(10);
+      if (cedula.empty())
       {
          return "";   // se terminó la entrada: "" le indica a quien llama que debe salir
       }

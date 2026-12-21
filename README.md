@@ -58,7 +58,7 @@ Se hacen con expresiones regulares en la clase `Validador`:
 
 El menú revisa cada dato apenas se escribe, sin esperar al final:
 
-- **Error de formato** (cédula, nombre, apellido, número de franja, aula, NRC): avisa y vuelve a pedir el mismo dato.
+- **Error de formato** (cédula con dígito verificador incorrecto, nombre, apellido, aula): avisa y vuelve a pedir el mismo dato.
 - **Error de regla:** avisa el motivo y vuelve al menú sin pedir los datos que faltan. Por ejemplo:
   - Registrar profesor: «Ya existe un profesor con esa cédula.» antes de pedir el nombre.
   - Asignar clase: «El profesor no está registrado.», «El profesor ya tiene la franja 07:00 - 09:00.» antes de pedir el aula,
@@ -113,6 +113,7 @@ El grafo no es dirigido ni tiene pesos, y se arma con los datos del sistema cada
 | `VentanaGrafica`                                    | `include/` y `src/` | Ventana de Windows que dibuja el árbol y el grafo, y lectura de la tarjeta gráfica |
 | `ArchivoRegistros`                                  | `include/` y `src/` | Guarda las acciones en `registros.txt` y las vuelve a cargar al iniciar |
 | `Ordenamiento`                                      | `include/` y `src/` | Shellsort de las asistencias por fecha y hora             |
+| `Teclado`                                           | `include/` y `src/` | Lectura tecla por tecla de números, opciones y s/n        |
 | `main.cpp`                                          | `src/`              | Punto de entrada                                          |
 | `test_<Clase>.cpp`, `pruebas_main.cpp`              | `tests/`            | Pruebas de unidad de cada clase                           |
 | `doctest.h`, `ElementoPrueba.h`                     | `tests/`            | Librería de pruebas y clase auxiliar para probar la lista |
@@ -129,14 +130,14 @@ La opción `-lgdi32` enlaza la librería de dibujo de Windows que usa la ventana
 **Programa:**
 
 ```
-g++ -std=c++17 -Wall -Wextra -Iinclude src/main.cpp src/Hora.cpp src/Validador.cpp src/Feriados.cpp src/Persona.cpp src/FranjaHoraria.cpp src/Profesor.cpp src/Asistencia.cpp src/SistemaAsistencia.cpp src/Menu.cpp src/VentanaGrafica.cpp src/ArchivoRegistros.cpp src/TablaHashCerrada.cpp src/Grafo.cpp src/Ordenamiento.cpp -o asistencia.exe -lgdi32
+g++ -std=c++17 -Wall -Wextra -Iinclude src/main.cpp src/Hora.cpp src/Validador.cpp src/Feriados.cpp src/Persona.cpp src/FranjaHoraria.cpp src/Profesor.cpp src/Asistencia.cpp src/SistemaAsistencia.cpp src/Menu.cpp src/VentanaGrafica.cpp src/ArchivoRegistros.cpp src/TablaHashCerrada.cpp src/Grafo.cpp src/Ordenamiento.cpp src/Teclado.cpp -o asistencia.exe -lgdi32
 .\asistencia.exe
 ```
 
 **Pruebas de unidad:**
 
 ```
-g++ -std=c++17 -Wall -Wextra -Iinclude -Itests tests/pruebas_main.cpp tests/test_*.cpp src/Hora.cpp src/Validador.cpp src/Feriados.cpp src/Persona.cpp src/FranjaHoraria.cpp src/Profesor.cpp src/Asistencia.cpp src/SistemaAsistencia.cpp src/Menu.cpp src/VentanaGrafica.cpp src/ArchivoRegistros.cpp src/TablaHashCerrada.cpp src/Grafo.cpp src/Ordenamiento.cpp -o pruebas.exe -lgdi32
+g++ -std=c++17 -Wall -Wextra -Iinclude -Itests tests/pruebas_main.cpp tests/test_*.cpp src/Hora.cpp src/Validador.cpp src/Feriados.cpp src/Persona.cpp src/FranjaHoraria.cpp src/Profesor.cpp src/Asistencia.cpp src/SistemaAsistencia.cpp src/Menu.cpp src/VentanaGrafica.cpp src/ArchivoRegistros.cpp src/TablaHashCerrada.cpp src/Grafo.cpp src/Ordenamiento.cpp src/Teclado.cpp -o pruebas.exe -lgdi32
 .\pruebas.exe
 ```
 
@@ -146,6 +147,27 @@ Opciones útiles de las pruebas:
 - `.\pruebas.exe -tc="Hora*"` ejecuta solo las pruebas cuyo nombre empieza con `Hora`.
 
 ## Uso del menú
+
+### Teclas que acepta cada campo
+
+En los campos de números y en las opciones, el programa no deja escribir teclas inválidas: cada tecla rechazada no
+aparece en el campo y, a su derecha, se muestra el motivo, que desaparece con la siguiente tecla válida.
+
+- **Opciones de los menús y número de franja:** solo se puede escribir una tecla del rango; se muestra y Enter la
+  confirma. Retroceso la borra para cambiarla. Una tecla fuera del rango muestra, por ejemplo, «(opción entre 0 y 5)»;
+  Enter sin nada escrito, «(elija una opción entre 0 y 5)»; y otra tecla con la opción ya escrita,
+  «(presione Enter o Retroceso)».
+- **Cédula (10 dígitos) y NRC (5 dígitos):** solo se pueden escribir dígitos («(solo dígitos)») y no más de los
+  pedidos («(máximo 5 dígitos)»). Retroceso borra el último. Enter solo confirma el número completo; si no, avisa
+  cuántos faltan («(faltan 2 dígitos)»). La cédula se revisa después con el dígito verificador.
+- **¿Abrir en ventana? (s/n):** igual que una opción, pero solo con s o n; Enter confirma.
+- **Nombre, apellido, aula y vértices del grafo:** se escriben normalmente y se revisan al presionar Enter.
+- **Ctrl+C** en un campo de números u opciones cierra el programa.
+
+Si la entrada viene de un archivo (`.\asistencia.exe < datos.txt`), cada línea es un dato y se le aplican las
+mismas reglas.
+
+### Menús
 
 - **Administrador:** registrar profesores, asignar clases (se elige una de las 7 franjas y se escriben el aula y el NRC), ver asistencias y ver profesores. En el listado, cada franja muestra su aula y su NRC (`07:00 - 09:00 | Aula: A-101 | NRC: 12345`).
 - **Profesor:** al entrar se pide la cédula una sola vez. Dentro del menú se puede registrar la entrada, la salida y ver las propias asistencias sin volver a escribir la cédula.
