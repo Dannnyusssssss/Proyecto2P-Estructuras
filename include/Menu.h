@@ -84,7 +84,9 @@ private:
 
    // Agregado en el hito 20 (decisión 54): le pide al sistema los datos del árbol de profesores (claves,
    // niveles y padres), se los pasa a la ventana y libera los arreglos al cerrarse la ventana.
-   void abrirArbolEnVentana(void);
+   // Paso 48: recibe la cédula que se buscó; le pide al árbol el camino de esa búsqueda para que la ventana
+   // lo resalte (el arreglo del camino también es de este método y se libera al cerrarse la ventana).
+   void abrirArbolEnVentana(std::string cedulaBuscada);
 
    // Agregado en el paso 45: le pide al trie de cédulas los nodos de su dibujo (dígitos, claves, niveles y
    // padres), se los pasa a la ventana y libera los arreglos al cerrarse la ventana.

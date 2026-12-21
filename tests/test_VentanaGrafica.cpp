@@ -320,3 +320,52 @@ TEST_CASE("VentanaGrafica_letraTitulo_conDpi")
    CHECK(VentanaGrafica::letraTitulo(100, 100, 38, 192) == 20);
    CHECK(VentanaGrafica::letraTitulo(2000, 500, 38, 96) == VentanaGrafica::letraTitulo(2000, 500, 38));
 }
+
+// ---------------------------------------------------------------------
+// Camino de la búsqueda en el árbol (paso 48)
+// ---------------------------------------------------------------------
+
+// Verifica lugarEnCamino con el camino de 1804129532 (1710, 2401, 1804): cada clave del camino da su lugar,
+// empezando en 0 por la raíz, y una clave que la búsqueda no comparó da -1.
+TEST_CASE("VentanaGrafica_lugarEnCamino_clavesDelCamino")
+{
+   std::string camino[3] = {"1710034065", "2401178906", "1804129532"};
+   CHECK(VentanaGrafica::lugarEnCamino("1710034065", camino, 3) == 0);
+   CHECK(VentanaGrafica::lugarEnCamino("2401178906", camino, 3) == 1);
+   CHECK(VentanaGrafica::lugarEnCamino("1804129532", camino, 3) == 2);   // el último comparado
+   CHECK(VentanaGrafica::lugarEnCamino("0926687856", camino, 3) == -1);  // otra rama del árbol
+}
+
+// Verifica los límites: sin camino (nullptr), con camino vacío (0 claves) o mirando solo las primeras
+// claves (totalCamino menor que el arreglo), nada fuera de ese rango cuenta.
+TEST_CASE("VentanaGrafica_lugarEnCamino_limites")
+{
+   std::string camino[3] = {"1710034065", "2401178906", "1804129532"};
+   CHECK(VentanaGrafica::lugarEnCamino("1710034065", nullptr, 3) == -1);
+   CHECK(VentanaGrafica::lugarEnCamino("1710034065", camino, 0) == -1);
+   CHECK(VentanaGrafica::lugarEnCamino("1804129532", camino, 2) == -1);
+   CHECK(VentanaGrafica::lugarEnCamino("", camino, 3) == -1);
+}
+
+// Verifica el texto de arriba de la ventana: plural y singular, encontrada y no registrada.
+TEST_CASE("VentanaGrafica_textoBusqueda_formato")
+{
+   CHECK(VentanaGrafica::textoBusqueda("1804129532", 3, true) ==
+         "Búsqueda de 1804129532: 3 comparaciones (encontrada)");
+   CHECK(VentanaGrafica::textoBusqueda("1710034065", 1, true) ==
+         "Búsqueda de 1710034065: 1 comparación (encontrada)");
+   CHECK(VentanaGrafica::textoBusqueda("1500000000", 3, false) ==
+         "Búsqueda de 1500000000: 3 comparaciones (no registrada)");
+   CHECK(VentanaGrafica::textoBusqueda("1710034065", 0, false) ==
+         "Búsqueda de 1710034065: 0 comparaciones (no registrada)");
+}
+
+// Verifica que mostrarArbol con un camino pero sin nodos (total 0) tampoco abra la ventana.
+TEST_CASE("VentanaGrafica_mostrarArbol_conCaminoSinDatosNoAbre")
+{
+   VentanaGrafica* ventana = new VentanaGrafica();
+   std::string camino[1] = {"1710034065"};
+   ventana->mostrarArbol(nullptr, nullptr, nullptr, 0, 0, camino, 1, "1710034065");
+   CHECK_FALSE(ventana->getModoAvanzado());
+   delete ventana;
+}

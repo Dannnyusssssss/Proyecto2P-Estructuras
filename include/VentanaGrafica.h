@@ -41,7 +41,14 @@ public:
    // padre en esos mismos arreglos (-1 para la raíz). altura es la cantidad de niveles.
    // Solo lee los arreglos mientras la ventana está abierta; no los guarda ni los libera.
    // Con total menor que 1 (o fuera de Windows) vuelve enseguida sin abrir nada.
-   void mostrarArbol(const std::string* claves, const int* niveles, const int* padres, int total, int altura);
+   // Paso 48: camino son las totalCamino claves que comparó la búsqueda de la cédula buscada, en orden, como
+   // las entrega ArbolBinario::obtenerCamino. Si totalCamino es mayor que 0, arriba se escribe «Búsqueda de
+   // <cédula>: N comparaciones» y se resalta el camino: los nodos comparados en naranja, el último en verde si
+   // es la cédula buscada o en rojo si no existe (en blanco y negro: bordes gruesos y el último relleno de
+   // negro), y las ramas que los unen más gruesas. Sin camino (por defecto) dibuja el árbol como antes.
+   // Tampoco guarda ni libera camino.
+   void mostrarArbol(const std::string* claves, const int* niveles, const int* padres, int total, int altura,
+                     const std::string* camino = nullptr, int totalCamino = 0, std::string buscada = "");
 
    // Agregado en el paso 45 (paso 46: de izquierda a derecha): abre la ventana con el trie de cédulas y no vuelve
    // hasta que el usuario la cierra. Recibe los total nodos del dibujo en preorden, como los entrega
@@ -121,6 +128,15 @@ public:
    // que se pinta el grupo número grupo. Hay 8 colores distintos que se repiten desde el grupo 8. Un grupo
    // negativo da gris.
    static unsigned long colorGrupo(int grupo);
+
+   // Agregado en el paso 48: devuelve en qué lugar del camino de búsqueda está la clave (0 = la primera
+   // comparada, la raíz), o -1 si la búsqueda no la comparó (o el camino es nullptr o está vacío).
+   static int lugarEnCamino(std::string clave, const std::string* camino, int totalCamino);
+
+   // Agregado en el paso 48: texto de arriba de la ventana del árbol:
+   // «Búsqueda de 1710034065: 3 comparaciones (encontrada)» o «... (no registrada)», con «1 comparación»
+   // en singular.
+   static std::string textoBusqueda(std::string buscada, int comparaciones, bool encontrada);
 
 private:
    // Ejecuta la consulta de la tarjeta, que deja el resultado en un archivo temporal, lo lee y lo borra.
@@ -228,6 +244,9 @@ private:
    const int* grupos;           // grafo (paso 39): grupo DFS de cada vértice
    const int* const* nivelesBfs;   // grafo (paso 39): fila i = nivel BFS de cada vértice desde el vértice i
    int seleccionado;            // grafo (paso 39): vértice elegido con un clic, o -1 (vista de grupos)
+   const std::string* camino;   // árbol (paso 48): claves comparadas por la búsqueda, en orden (de quien llamó)
+   int totalCamino;             // árbol (paso 48): cuántas claves tiene el camino (0 = sin búsqueda)
+   std::string buscada;         // árbol (paso 48): cédula que se buscó
 };
 
 #endif

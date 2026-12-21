@@ -583,7 +583,7 @@ int Menu::elegirFranja(void)
 // Agregado en el hito 20 (decisión 54).
 // Los arreglos son de este método: se crean del tamaño del árbol, los llena el árbol y se liberan
 // cuando la ventana ya se cerró (mostrarArbol no vuelve antes).
-void Menu::abrirArbolEnVentana(void)
+void Menu::abrirArbolEnVentana(std::string cedulaBuscada)
 {
    const ArbolBinario<Profesor>* arbol = sistema->getArbolProfesores();
    int total = arbol->getTamanio();
@@ -592,11 +592,16 @@ void Menu::abrirArbolEnVentana(void)
    int* padres = new int[total];
    arbol->obtenerNodos(claves, niveles, padres);
 
-   ventana->mostrarArbol(claves, niveles, padres, total, arbol->getAltura());
+   // Paso 48: el camino de la búsqueda. Nunca es más largo que la altura del árbol (un nodo por nivel)
+   std::string* camino = new std::string[arbol->getAltura()];
+   int totalCamino = arbol->obtenerCamino(cedulaBuscada, camino);
+
+   ventana->mostrarArbol(claves, niveles, padres, total, arbol->getAltura(), camino, totalCamino, cedulaBuscada);
 
    delete[] claves;
    delete[] niveles;
    delete[] padres;
+   delete[] camino;   // delete[] porque se creó con new[]
 }
 
 // Agregado en el paso 45.
@@ -783,8 +788,9 @@ void Menu::menuEstructuras(void)
       std::string estado = "Árbol: " +
                            Pantalla::contar(sistema->getArbolProfesores()->getTamanio(), "nodo", "nodos") +
                            ", altura " + std::to_string(sistema->getArbolProfesores()->getAltura()) +
-                           " · Aulas: " + std::to_string(ocupadas) + " de " +
-                           Pantalla::contar(capacidad, "casilla", "casillas");
+                           " · Aulas: " + std::to_string(ocupadas) + " de " + std::to_string(capacidad);
+      // Paso 48: sin la palabra «casillas» la línea entra en 72 columnas (con «casillas» llegaba a 73); aun con
+      // 3 cifras en cada número, el estado mide 47 y la sección 19: 19 + 2 espacios + 47 = 68
       std::cout << std::endl
                 << Pantalla::menu(textoFechaHora(), "CONSULTAS AVANZADAS", estado, nombres, 7, "Volver", tecnicas);
 
@@ -823,7 +829,7 @@ void Menu::menuEstructuras(void)
          sistema->mostrarArbol(ventana->getModoAvanzado());
          if (preguntarVentana())
          {
-            abrirArbolEnVentana();
+            abrirArbolEnVentana(cedula);   // paso 48: la ventana resalta el camino de esta búsqueda
          }
       }
       else if (opcion == 2)

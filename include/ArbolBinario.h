@@ -48,6 +48,13 @@ public:
    // comparar con la clave (0 si el árbol está vacío). Sirve para comparar con otras búsquedas.
    T* buscar(std::string clave, int& comparaciones) const;
 
+   // Agregado en el paso 48: hace la misma búsqueda que buscar(clave, comparaciones) y deja en camino las
+   // claves de los nodos comparados, en el orden en que se compararon (la primera es la raíz). Devuelve
+   // cuántas son, que es el número de comparaciones (0 si el árbol está vacío). Si la clave existe, es la
+   // última del camino; si no, la última es la del último nodo comparado. camino es de quien llama y debe
+   // tener lugar para getAltura() claves (una búsqueda nunca compara más nodos que niveles tiene el árbol).
+   int obtenerCamino(std::string clave, std::string* camino) const;
+
    // Quita del árbol el nodo con esa clave, contemplando los tres casos: hoja, un hijo y
    // dos hijos (se reemplaza por su sucesor inorden). Libera solo el nodo, nunca el dato.
    // Devuelve true si lo quitó; false si no existe o el árbol está vacío.
@@ -206,6 +213,29 @@ T* ArbolBinario<T>::buscar(std::string clave, int& comparaciones) const
 
    // Se llegó a un hijo vacío: la clave no está en el árbol
    return nullptr;
+}
+
+// Agregado en el paso 48.
+// El mismo recorrido de buscar: baja desde la raíz hacia la izquierda o la derecha, pero anota cada clave
+// comparada. Solo baja un nivel por comparación, por eso el camino nunca es más largo que la altura.
+template<typename T>
+int ArbolBinario<T>::obtenerCamino(std::string clave, std::string* camino) const
+{
+   int total = 0;                 // claves anotadas = comparaciones hechas
+   NodoArbol<T>* actual = raiz;   // se empieza por la raíz
+   while (actual != nullptr)
+   {
+      std::string claveActual = actual->getDato()->getClave();
+      *(camino + total) = claveActual;   // aritmética de punteros: siguiente casilla libre del camino
+      total++;
+      if (clave == claveActual)
+      {
+         break;   // encontrada: es la última del camino
+      }
+      // Menor a la izquierda, mayor a la derecha, igual que en buscar
+      actual = (clave < claveActual) ? actual->getIzquierdo() : actual->getDerecho();
+   }
+   return total;   // si no se encontró, la última anotada es la del último nodo comparado
 }
 
 // Elimina usando la versión recursiva, que devuelve la nueva raíz (cambia si se quita la raíz).

@@ -32,7 +32,8 @@
 VentanaGrafica::VentanaGrafica()
    : modoAvanzado(false), dibujoActual(DIBUJO_ARBOL), dpi(DPI_BASE), textos(nullptr), totalTextos(0),
      niveles(nullptr), padres(nullptr), clavesTrie(nullptr), altura(0), origenes(nullptr), destinos(nullptr),
-     totalAristas(0), grupos(nullptr), nivelesBfs(nullptr), seleccionado(-1)
+     totalAristas(0), grupos(nullptr), nivelesBfs(nullptr), seleccionado(-1), camino(nullptr), totalCamino(0),
+     buscada("")
 {
    // Paso 46: se avisa antes de crear cualquier ventana, porque Windows solo lo toma en cuenta desde ese momento
    declararDpi();
@@ -64,7 +65,7 @@ void VentanaGrafica::setModoAvanzado(bool avanzado)
 // Guarda los punteros solo mientras la ventana está abierta y los deja en nullptr al volver,
 // para que nunca queden apuntando a arreglos que quien llamó ya liberó.
 void VentanaGrafica::mostrarArbol(const std::string* claves, const int* niveles, const int* padres, int total,
-                                  int altura)
+                                  int altura, const std::string* camino, int totalCamino, std::string buscada)
 {
    if (total < 1)
    {
@@ -77,6 +78,10 @@ void VentanaGrafica::mostrarArbol(const std::string* claves, const int* niveles,
    this->niveles = niveles;   // this-> distingue el atributo del parámetro del mismo nombre
    this->padres = padres;
    this->altura = altura;
+   // Paso 48: el camino de la búsqueda (sin camino, totalCamino queda en 0 y no se resalta nada)
+   this->camino = camino;
+   this->totalCamino = (camino != nullptr && totalCamino > 0) ? totalCamino : 0;
+   this->buscada = buscada;
 
    abrir();   // no vuelve hasta que se cierra la ventana
 
@@ -85,12 +90,18 @@ void VentanaGrafica::mostrarArbol(const std::string* claves, const int* niveles,
    this->niveles = nullptr;
    this->padres = nullptr;
    this->altura = 0;
+   this->camino = nullptr;
+   this->totalCamino = 0;
+   this->buscada = "";
 #else
    // Fuera de Windows no hay ventana; se marcan como usados para no generar warnings
    (void)claves;
    (void)niveles;
    (void)padres;
    (void)altura;
+   (void)camino;
+   (void)totalCamino;
+   (void)buscada;
 #endif
 }
 
@@ -302,6 +313,34 @@ unsigned long VentanaGrafica::colorGrupo(int grupo)
    unsigned long azul[8] = {204, 90, 173, 0, 133, 43, 94, 141};
    int i = grupo % 8;   // desde el grupo 8 se repiten
    return *(rojo + i) + *(verde + i) * 256UL + *(azul + i) * 65536UL;
+}
+
+// Agregado en el paso 48.
+// Recorre el camino comparando textos; las claves de un árbol de búsqueda no se repiten, así que a lo sumo
+// coincide una.
+int VentanaGrafica::lugarEnCamino(std::string clave, const std::string* camino, int totalCamino)
+{
+   if (camino == nullptr)
+   {
+      return -1;   // sin búsqueda no hay camino
+   }
+   for (int k = 0; k < totalCamino; k++)
+   {
+      if (*(camino + k) == clave)
+      {
+         return k;
+      }
+   }
+   return -1;   // la búsqueda no pasó por ese nodo
+}
+
+// Agregado en el paso 48.
+// Arma el texto con el plural que corresponde, igual que los mensajes de la consola.
+std::string VentanaGrafica::textoBusqueda(std::string buscada, int comparaciones, bool encontrada)
+{
+   return "Búsqueda de " + buscada + ": " + std::to_string(comparaciones) +
+          (comparaciones == 1 ? " comparación" : " comparaciones") +
+          (encontrada ? " (encontrada)" : " (no registrada)");
 }
 
 // Busca las tres marcas dentro del nombre, letra por letra en mayúsculas.
@@ -750,6 +789,34 @@ void VentanaGrafica::dibujarArbol(void* contexto, int ancho, int alto) const
    int letraDelTitulo = letraTitulo(ancho, alto, LETRAS_TITULO_ARBOL, dpi);
    int arriba = letraDelTitulo * 5 / 2;
    int margen = escalar(30);    // separación mínima con los bordes de la ventana
+   unsigned long colorTexto = modoAvanzado ? RGB(31, 45, 71) : RGB(0, 0, 0);
+
+   // Paso 48: colores del camino de la búsqueda (en blanco y negro no se usan: dibujarCaja los ignora)
+   unsigned long colorCamino = RGB(232, 134, 22);      // naranja: nodos comparados
+   unsigned long colorEncontrado = RGB(34, 139, 34);   // verde: la cédula buscada
+   unsigned long colorUltimo = RGB(200, 55, 45);       // rojo: último comparado cuando la cédula no existe
+   // La búsqueda encontró la cédula si la última clave del camino es la buscada (ver obtenerCamino)
+   bool encontrada = totalCamino > 0 && *(camino + totalCamino - 1) == buscada;
+
+   if (totalCamino > 0)
+   {
+      // Debajo del título, dos líneas: el resultado de la búsqueda y qué significa cada marca. Su letra es
+      // tres cuartos de la del título, sin bajar del mínimo legible
+      int letraBusqueda = letraDelTitulo * 3 / 4;
+      if (letraBusqueda < escalar(LETRA_MINIMA))
+      {
+         letraBusqueda = escalar(LETRA_MINIMA);
+      }
+      int yBusqueda = letraDelTitulo * 2 + letraBusqueda / 2;   // justo debajo del título
+      int yLeyenda = yBusqueda + letraBusqueda * 3 / 2;
+      escribirTexto(hdc, ancho / 2, yBusqueda, letraBusqueda, textoBusqueda(buscada, totalCamino, encontrada),
+                    colorTexto, ancho - escalar(20));
+      std::string leyenda = modoAvanzado
+                               ? "Naranja: nodos comparados · Verde: encontrada · Rojo: no está (último comparado)"
+                               : "Borde grueso: nodos comparados · Relleno negro: el último comparado";
+      escribirTexto(hdc, ancho / 2, yLeyenda, letraBusqueda * 4 / 5, leyenda, colorTexto, ancho - escalar(20));
+      arriba = yLeyenda + letraBusqueda * 3 / 2;   // el árbol empieza debajo de la leyenda
+   }
 
    // Entre dos nodos del mismo nivel siempre hay al menos otro en el inorden, así que cada caja
    // puede ocupar más de una columna (1.6) sin tocar a su vecina. Las cédulas tienen 10 letras
@@ -768,20 +835,28 @@ void VentanaGrafica::dibujarArbol(void* contexto, int ancho, int alto) const
    // Primero las ramas, para que las cajas queden encima de las líneas
    HPEN rama = CreatePen(PS_SOLID, escalar(modoAvanzado ? 2 : 1),
                          modoAvanzado ? RGB(150, 165, 190) : RGB(0, 0, 0));
+   // Paso 48: las ramas por las que bajó la búsqueda, más gruesas (naranja en modo avanzado, negro en básico)
+   HPEN ramaCamino = CreatePen(PS_SOLID, escalar(modoAvanzado ? 4 : 3),
+                               modoAvanzado ? colorCamino : RGB(0, 0, 0));
    HGDIOBJ lapizAnterior = SelectObject(hdc, rama);
    for (int i = 0; i < total; i++)
    {
       int padre = *(padres + i);
       if (padre != -1)   // la raíz no tiene padre
       {
+         // La rama es del camino si el hijo se comparó justo después que el padre
+         int lugarPadre = lugarEnCamino(*(textos + padre), camino, totalCamino);
+         int lugarHijo = lugarEnCamino(*(textos + i), camino, totalCamino);
+         SelectObject(hdc, (lugarPadre != -1 && lugarHijo == lugarPadre + 1) ? ramaCamino : rama);
          MoveToEx(hdc, posicionEnArea(padre, total, ancho, margen),
                   arriba + posicionEnArea(*(niveles + padre), altura, alto - arriba, 0), nullptr);
          LineTo(hdc, posicionEnArea(i, total, ancho, margen),
                 arriba + posicionEnArea(*(niveles + i), altura, alto - arriba, 0));
       }
    }
-   SelectObject(hdc, lapizAnterior);
+   SelectObject(hdc, lapizAnterior);   // se devuelve el lápiz original antes de borrar los dos creados
    DeleteObject(rama);
+   DeleteObject(ramaCamino);
 
    // Letra de la etiqueta «raíz»: dos tercios de la letra de las cajas, sin bajar del mínimo legible
    int letraEtiqueta = letra * 2 / 3;
@@ -796,13 +871,25 @@ void VentanaGrafica::dibujarArbol(void* contexto, int ancho, int alto) const
       bool esRaiz = *(padres + i) == -1;   // la raíz es el único nodo sin padre
       // La raíz va en un color más oscuro para ubicarla enseguida
       unsigned long color = esRaiz ? RGB(24, 64, 130) : RGB(46, 111, 204);
-      dibujarCaja(hdc, x, y, letra, *(textos + i), color, true);
+      // Paso 48: si la búsqueda pasó por este nodo, su color lo pone el camino. El último comparado es el
+      // encontrado (verde) o, si la cédula no existe, el nodo donde terminó la búsqueda (rojo)
+      int lugar = lugarEnCamino(*(textos + i), camino, totalCamino);
+      bool ultimo = lugar != -1 && lugar == totalCamino - 1;
+      if (ultimo)
+      {
+         color = encontrada ? colorEncontrado : colorUltimo;
+      }
+      else if (lugar != -1)
+      {
+         color = colorCamino;
+      }
+      // En blanco y negro: borde grueso en todo el camino y relleno negro en el último comparado
+      dibujarCaja(hdc, x, y, letra, *(textos + i), color, true, lugar != -1 ? 3 : 1, ultimo);
       if (esRaiz)
       {
          // Agregado en el paso 40b: la etiqueta «raíz» encima de su caja, para ubicarla también sin colores
          // (media caja más media etiqueta hacia arriba, igual que las etiquetas del grafo)
-         escribirTexto(hdc, x, y - letra * 9 / 10 - letraEtiqueta * 2 / 3, letraEtiqueta, "raíz",
-                       modoAvanzado ? RGB(31, 45, 71) : RGB(0, 0, 0), 0);
+         escribirTexto(hdc, x, y - letra * 9 / 10 - letraEtiqueta * 2 / 3, letraEtiqueta, "raíz", colorTexto, 0);
       }
    }
 }

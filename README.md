@@ -251,6 +251,10 @@ Opción ›
 Las opciones 1 (árbol), 2 (trie) y 7 (grafo) de «Consultas avanzadas» imprimen primero en la consola y luego
 preguntan «¿Abrir en ventana? (s/n)».
 
+- **Árbol:** resalta el camino de la búsqueda. Arriba dice «Búsqueda de <cédula>: N comparaciones» y, debajo, qué
+  significa cada marca. En color, los nodos comparados van en naranja y el último en verde si es la cédula buscada,
+  o en rojo si no existe (la búsqueda terminó ahí). En blanco y negro, los nodos comparados llevan el borde grueso
+  y el último va relleno de negro. Las ramas por las que bajó la búsqueda también son más gruesas.
 - **Trie:** se lee de izquierda a derecha, con los mismos nodos que en la consola (los dígitos sin bifurcación van
   juntos en una caja). La raíz está a la izquierda y cada nivel de dígitos ocupa una columna hacia la derecha. Cada
   hoja tiene su propia fila, en la columna donde empiezan sus dígitos, y su caja muestra la cédula completa. De

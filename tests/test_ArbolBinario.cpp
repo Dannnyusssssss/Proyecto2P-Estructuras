@@ -257,6 +257,83 @@ TEST_CASE("ArbolBinario_buscar_existenteTresComparaciones")
    delete datos;
 }
 
+// ---------------------------------------------------------------------
+// Camino de la búsqueda (paso 48)
+// ---------------------------------------------------------------------
+
+// Verifica el camino de una cédula que existe: 1710 (raíz), 2401 y 1804, el mismo recorrido y la misma
+// cantidad que cuenta buscar. La última del camino es la buscada.
+TEST_CASE("ArbolBinario_obtenerCamino_existente")
+{
+   DatosArbol* datos = new DatosArbol();
+   ArbolBinario<ElementoPrueba>* arbol = new ArbolBinario<ElementoPrueba>();
+   datos->llenar(arbol);
+   std::string* camino = new std::string[arbol->getAltura()];
+   int comparaciones = 0;
+   arbol->buscar("1804129532", comparaciones);
+   int total = arbol->obtenerCamino("1804129532", camino);
+   CHECK(total == comparaciones);
+   REQUIRE(total == 3);
+   CHECK(*(camino + 0) == "1710034065");
+   CHECK(*(camino + 1) == "2401178906");
+   CHECK(*(camino + 2) == "1804129532");
+   delete[] camino;
+   delete arbol;
+   delete datos;
+}
+
+// Verifica el caso límite de la hoja más profunda (0104553219, nivel 3): el camino mide lo mismo que la
+// altura del árbol (4), así que un arreglo de getAltura() claves alcanza siempre.
+TEST_CASE("ArbolBinario_obtenerCamino_hojaMasProfunda")
+{
+   DatosArbol* datos = new DatosArbol();
+   ArbolBinario<ElementoPrueba>* arbol = new ArbolBinario<ElementoPrueba>();
+   datos->llenar(arbol);
+   std::string* camino = new std::string[arbol->getAltura()];
+   int total = arbol->obtenerCamino("0104553219", camino);
+   REQUIRE(total == arbol->getAltura());
+   CHECK(*(camino + 0) == "1710034065");
+   CHECK(*(camino + 1) == "0926687856");
+   CHECK(*(camino + 2) == "0502341175");
+   CHECK(*(camino + 3) == "0104553219");
+   delete[] camino;
+   delete arbol;
+   delete datos;
+}
+
+// Verifica una cédula que no existe (1500000000): la búsqueda va 1710 (menor, izquierda), 0926 (mayor,
+// derecha) y 1309 (mayor, derecha, pero no tiene hijo derecho). El camino termina en el último comparado.
+TEST_CASE("ArbolBinario_obtenerCamino_inexistente")
+{
+   DatosArbol* datos = new DatosArbol();
+   ArbolBinario<ElementoPrueba>* arbol = new ArbolBinario<ElementoPrueba>();
+   datos->llenar(arbol);
+   std::string* camino = new std::string[arbol->getAltura()];
+   int comparaciones = 0;
+   arbol->buscar("1500000000", comparaciones);
+   int total = arbol->obtenerCamino("1500000000", camino);
+   CHECK(total == comparaciones);
+   REQUIRE(total == 3);
+   CHECK(*(camino + 0) == "1710034065");
+   CHECK(*(camino + 1) == "0926687856");
+   CHECK(*(camino + 2) == "1309876546");   // último comparado: la cédula no está
+   delete[] camino;
+   delete arbol;
+   delete datos;
+}
+
+// Verifica que en un árbol vacío el camino tenga 0 claves y no se escriba nada en el arreglo.
+TEST_CASE("ArbolBinario_obtenerCamino_vacio")
+{
+   ArbolBinario<ElementoPrueba>* arbol = new ArbolBinario<ElementoPrueba>();
+   std::string* camino = new std::string[1];
+   *(camino + 0) = "sin tocar";
+   CHECK(arbol->obtenerCamino("1710034065", camino) == 0);
+   CHECK(*(camino + 0) == "sin tocar");
+   delete[] camino;
+   delete arbol;
+}
+
 // Verifica que buscar la raíz tome una sola comparación.
 TEST_CASE("ArbolBinario_buscar_raiz")
 {
