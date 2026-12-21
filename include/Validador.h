@@ -27,9 +27,23 @@ public:
    static bool validarCedula(std::string cedula);
 
    // Devuelve true si el nombre (o apellido) tiene solo letras, incluidas tildes, ñ y ü,
-   // en una o más palabras separadas por un solo espacio.
-   // Devuelve false si está vacío, solo tiene espacios, o contiene números o símbolos.
+   // en una o más palabras separadas por un solo espacio, y si cada palabra parece real (decisión 65,
+   // ver motivoNombre). Devuelve false si está vacío, solo tiene espacios, contiene números o símbolos, o
+   // alguna palabra no cumple las reglas del idioma.
    static bool validarNombre(std::string nombre);
+
+   // Agregado en el paso 43 (decisión 65): devuelve "" si el nombre es válido, o el motivo del rechazo para
+   // mostrarlo al usuario. Primero revisa el formato (solo letras y un espacio entre palabras) y luego cada
+   // palabra, en este orden: entre 2 y 20 letras; al menos una vocal (con o sin tilde, o ü); ninguna letra
+   // repetida 3 veces seguidas; no más de 4 consonantes seguidas; ningún grupo de 1 a 3 letras repetido 3 veces
+   // seguidas ("sasasa"). No usa listas de nombres: solo reglas del idioma. No distingue mayúsculas.
+   // Ejemplo: motivoNombre("Juuuan") -> "«Juuuan» tiene una letra repetida 3 veces seguidas".
+   static std::string motivoNombre(std::string nombre);
+
+   // Agregado en el paso 43 (decisión 65): devuelve el nombre con la primera letra de cada palabra en mayúscula
+   // y el resto en minúscula, también con tildes, ñ y ü ("mARÍA josé" -> "María José", "ñañez" -> "Ñañez").
+   // Supone que el nombre ya pasó validarNombre; los espacios no cambian.
+   static std::string normalizarNombre(std::string nombre);
 
    // Devuelve true si el texto es una hora "HH:MM" de 24 horas (00:00 a 23:59).
    // Devuelve false si falta el cero a la izquierda o la hora o los minutos están fuera de rango.
@@ -40,8 +54,8 @@ public:
    // Devuelve false con cualquier otro formato, fecha inexistente o texto vacío.
    static bool validarFecha(std::string fecha);
 
-   // Devuelve true si el aula tiene letras o dígitos, con guiones solo entre ellos (ej. "A-101", "Lab3").
-   // Devuelve false si está vacía o tiene espacios u otros símbolos.
+   // Devuelve true si el aula tiene el formato fijo del paso 42: una letra mayúscula, un guion y 3 dígitos
+   // (ej. "A-101"). Devuelve false con cualquier otro texto, incluidas las minúsculas y el vacío.
    static bool validarAula(std::string aula);
 
    // Agregado en el hito 20 (decisión 59): devuelve true si el NRC (número de registro de la clase)
@@ -76,6 +90,13 @@ public:
 
 protected:
 private:
+   // Agregado en el paso 43: revisa una sola palabra, ya en minúsculas, con las 5 reglas de la decisión 65.
+   // Devuelve "" si la cumple, o el motivo sin la palabra ("tiene menos de 2 letras", "no tiene vocales"...).
+   static std::string motivoPalabra(std::string palabra);
+
+   // Agregado en el paso 43: devuelve una copia del texto con las letras pasadas a mayúscula (true) o a minúscula
+   // (false): de la A a la Z y también Á, É, Í, Ó, Ú, Ñ y Ü (2 bytes en UTF-8). Lo demás no cambia.
+   static std::string convertirLetras(std::string texto, bool aMayusculas);
 
 };
 

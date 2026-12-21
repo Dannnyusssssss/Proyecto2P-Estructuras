@@ -91,9 +91,20 @@ bool Validador::validarCedula(std::string cedula)
 // Return:     bool
 ////////////////////////////////////////////////////////////////////////
 
-// Valida un nombre o apellido.
+// Valida un nombre o apellido: es válido si no hay ningún motivo para rechazarlo (decisión 65).
 bool Validador::validarNombre(std::string nombre)
 {
+   return motivoNombre(nombre).empty();
+}
+
+// Agregado en el paso 43 (decisión 65).
+// Primero el formato con la regex de siempre; después cada palabra con las reglas del idioma.
+std::string Validador::motivoNombre(std::string nombre)
+{
+   if (nombre.empty())
+   {
+      return "está vacío";
+   }
    // Una "letra" es una de A-Z, a-z o una vocal con tilde, ñ o ü.
    // Las letras con tilde ocupan 2 bytes en UTF-8, por eso van como alternativas (|)
    // y no dentro de [ ], donde la regex las partiría en bytes sueltos.
@@ -104,7 +115,145 @@ bool Validador::validarNombre(std::string nombre)
    static const std::regex patron(
       R"(^(?:[A-Za-z]|á|é|í|ó|ú|Á|É|Í|Ó|Ú|ñ|Ñ|ü|Ü)+)"
       R"((?: (?:[A-Za-z]|á|é|í|ó|ú|Á|É|Í|Ó|Ú|ñ|Ñ|ü|Ü)+)*$)");
-   return std::regex_match(nombre, patron);
+   if (!std::regex_match(nombre, patron))
+   {
+      return "use solo letras, separando las palabras con un espacio";
+   }
+
+   // Las reglas se revisan en minúsculas, así "Aaa" y "aaa" cuentan igual como letra repetida
+   std::string minusculas = convertirLetras(nombre, false);
+   // Se recorre palabra por palabra: cada una termina en un espacio o en el final del texto.
+   // Pasar a minúsculas no cambia la cantidad de bytes, así que las posiciones sirven en los dos textos
+   std::string::size_type inicio = 0;
+   while (inicio <= minusculas.size())
+   {
+      std::string::size_type fin = minusculas.find(' ', inicio);
+      if (fin == std::string::npos)
+      {
+         fin = minusculas.size();   // la última palabra llega hasta el final
+      }
+      std::string motivo = motivoPalabra(minusculas.substr(inicio, fin - inicio));
+      if (!motivo.empty())
+      {
+         // El motivo nombra la palabra tal como se escribió, para que se sepa cuál falló
+         return "«" + nombre.substr(inicio, fin - inicio) + "» " + motivo;
+      }
+      inicio = fin + 1;   // salta el espacio; después de la última palabra queda fuera del texto y termina
+   }
+   return "";
+}
+
+// Agregado en el paso 43 (decisión 65).
+// Cada regla es una expresión regular sobre la palabra en minúsculas. Una "letra" es a-z o una de á é í ó ú ñ ü,
+// que ocupan 2 bytes en UTF-8 y por eso van como alternativas (|) y no dentro de [ ].
+std::string Validador::motivoPalabra(std::string palabra)
+{
+   // Regla 1: entre 2 y 20 letras. Una sola letra ("J") se distingue de una palabra demasiado larga
+   static const std::regex largoValido(R"(^(?:[a-z]|á|é|í|ó|ú|ñ|ü){2,20}$)");
+   static const std::regex unaLetra(R"(^(?:[a-z]|á|é|í|ó|ú|ñ|ü)$)");
+   if (!std::regex_match(palabra, largoValido))
+   {
+      return std::regex_match(palabra, unaLetra) ? "tiene menos de 2 letras" : "tiene más de 20 letras";
+   }
+
+   // Regla 2: al menos una vocal en algún lugar (regex_search busca dentro de la palabra). Rechaza "Xyz"
+   static const std::regex vocal(R"([aeiou]|á|é|í|ó|ú|ü)");
+   if (!std::regex_search(palabra, vocal))
+   {
+      return "no tiene vocales";
+   }
+
+   // Regla 3: una letra seguida de sí misma dos veces más. \1 repite exactamente lo que capturó el grupo,
+   // también si es una letra de 2 bytes. Rechaza "Juuuan" y "Ñññ"; acepta "Llosa" (solo 2 seguidas)
+   static const std::regex letraTriple(R"(((?:[a-z]|á|é|í|ó|ú|ñ|ü))\1\1)");
+   if (std::regex_search(palabra, letraTriple))
+   {
+      return "tiene una letra repetida 3 veces seguidas";
+   }
+
+   // Regla 4: cinco consonantes seguidas (cualquier letra que no sea vocal, incluidas la y y la ñ).
+   // Acepta "Schmidt" (s, c, h, m: 4 seguidas) y rechaza "Kstrnaj" (k, s, t, r, n: 5)
+   static const std::regex cincoConsonantes(R"((?:[b-df-hj-np-tv-z]|ñ){5})");
+   if (std::regex_search(palabra, cincoConsonantes))
+   {
+      return "tiene más de 4 consonantes seguidas";
+   }
+
+   // Regla 5: un grupo de 1 a 3 letras que se repite 3 veces seguidas ("sa" en "sasasa", "dw" en "dwdwdw",
+   // "lan" en "lanlanlan"). El grupo de una letra ya lo atrapó la regla 3, con un motivo más claro
+   static const std::regex grupoTriple(R"(((?:[a-z]|á|é|í|ó|ú|ñ|ü){1,3})\1\1)");
+   if (std::regex_search(palabra, grupoTriple))
+   {
+      return "repite un grupo de letras 3 veces seguidas";
+   }
+   return "";
+}
+
+// Agregado en el paso 43 (decisión 65).
+// Todo a minúsculas y luego la primera letra de cada palabra a mayúscula.
+std::string Validador::normalizarNombre(std::string nombre)
+{
+   std::string minusculas = convertirLetras(nombre, false);
+   std::string resultado;
+   bool inicioDePalabra = true;   // la primera letra del texto y la que sigue a cada espacio
+   std::string::size_type i = 0;
+   while (i < minusculas.size())
+   {
+      if (minusculas[i] == ' ')
+      {
+         resultado += ' ';
+         inicioDePalabra = true;
+         i++;
+         continue;
+      }
+      // Una letra con tilde, ñ o ü empieza con el byte 0xC3 y ocupa 2 bytes; las demás, 1
+      std::string::size_type largo = (static_cast<unsigned char>(minusculas[i]) == 0xC3) ? 2 : 1;
+      std::string letra = minusculas.substr(i, largo);
+      resultado += inicioDePalabra ? convertirLetras(letra, true) : letra;
+      inicioDePalabra = false;
+      i += largo;
+   }
+   return resultado;
+}
+
+// Agregado en el paso 43.
+// Sin <cctype> (regla 8, que además no conoce las letras con tilde): A-Z con la distancia ASCII y las letras de
+// 2 bytes buscándolas en dos textos paralelos, donde cada mayúscula está en la misma posición que su minúscula.
+std::string Validador::convertirLetras(std::string texto, bool aMayusculas)
+{
+   const std::string mayusculas = "ÁÉÍÓÚÑÜ";   // 7 letras de 2 bytes cada una
+   const std::string minusculas = "áéíóúñü";   // en el mismo orden
+   const std::string& desde = aMayusculas ? minusculas : mayusculas;
+   const std::string& hacia = aMayusculas ? mayusculas : minusculas;
+   std::string resultado;
+   std::string::size_type i = 0;
+   while (i < texto.size())
+   {
+      if (static_cast<unsigned char>(texto[i]) == 0xC3 && i + 1 < texto.size())
+      {
+         // Letra de 2 bytes: si está en la lista de origen, se cambia por la de la misma posición.
+         // La posición debe ser par para no confundir el segundo byte de una letra con el primero de otra
+         std::string letra = texto.substr(i, 2);
+         std::string::size_type posicion = desde.find(letra);
+         bool encontrada = posicion != std::string::npos && posicion % 2 == 0;
+         resultado += encontrada ? hacia.substr(posicion, 2) : letra;
+         i += 2;
+         continue;
+      }
+      char c = texto[i];
+      // En ASCII cada minúscula está 32 posiciones después de su mayúscula ('a' - 'A')
+      if (aMayusculas && c >= 'a' && c <= 'z')
+      {
+         c = c - ('a' - 'A');
+      }
+      else if (!aMayusculas && c >= 'A' && c <= 'Z')
+      {
+         c = c + ('a' - 'A');
+      }
+      resultado += c;
+      i++;
+   }
+   return resultado;
 }
 
 ////////////////////////////////////////////////////////////////////////

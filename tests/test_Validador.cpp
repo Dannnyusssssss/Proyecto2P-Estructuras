@@ -98,6 +98,102 @@ TEST_CASE("Validador_validarNombre_vacio")
 }
 
 // ---------------------------------------------------------------------
+// Nombres que parecen reales (paso 43, decisión 65): motivoNombre y normalizarNombre
+// ---------------------------------------------------------------------
+
+// Verifica que pasen nombres y apellidos reales, incluidos los casos límite de cada regla: "Ana" y "De" (pocas
+// letras), "Schmidt" (4 consonantes seguidas: s, c, h, m), "Llosa" y "Aarón" (solo 2 letras iguales seguidas),
+// "Lulú" ("lu" y "lú" no son el mismo grupo), "Gualotuña" y "Ñañez" (ñ), y compuestos con espacio.
+TEST_CASE("Validador_validarNombre_realesPasan")
+{
+   CHECK(Validador::validarNombre("Danny") == true);
+   CHECK(Validador::validarNombre("María José") == true);
+   CHECK(Validador::validarNombre("Gualotuña") == true);
+   CHECK(Validador::validarNombre("Schmidt") == true);
+   CHECK(Validador::validarNombre("Ana") == true);
+   CHECK(Validador::validarNombre("Lulú") == true);
+   CHECK(Validador::validarNombre("Ñañez") == true);
+   CHECK(Validador::validarNombre("De la Cruz") == true);
+   CHECK(Validador::validarNombre("Llosa") == true);
+   CHECK(Validador::validarNombre("Aarón") == true);
+   CHECK(Validador::motivoNombre("Danny") == "");   // válido: no hay motivo
+}
+
+// Regla 1: cada palabra con 2 a 20 letras. Una letra sola se rechaza; 20 letras es el límite que pasa y 21 no.
+TEST_CASE("Validador_motivoNombre_largo")
+{
+   CHECK(Validador::motivoNombre("J") == "«J» tiene menos de 2 letras");
+   CHECK(Validador::motivoNombre("Juan J") == "«J» tiene menos de 2 letras");   // la palabra que falla
+   CHECK(Validador::motivoNombre("Abcdefghijabcdefghij") == "");                  // 20 letras
+   CHECK(Validador::motivoNombre("Abcdefghijabcdefghijk") == "«Abcdefghijabcdefghijk» tiene más de 20 letras");
+}
+
+// Regla 2: al menos una vocal; cuentan las vocales con tilde y la ü.
+TEST_CASE("Validador_motivoNombre_sinVocales")
+{
+   CHECK(Validador::motivoNombre("Xyz") == "«Xyz» no tiene vocales");
+   CHECK(Validador::motivoNombre("María Brt") == "«Brt» no tiene vocales");
+   CHECK(Validador::motivoNombre("Bú") == "");   // la ú es vocal
+   CHECK(Validador::motivoNombre("Güb") == "");  // la ü también
+}
+
+// Regla 3: ninguna letra 3 veces seguidas, sin distinguir mayúsculas y también con letras de 2 bytes (ñ).
+TEST_CASE("Validador_motivoNombre_letraRepetida")
+{
+   CHECK(Validador::motivoNombre("Juuuan") == "«Juuuan» tiene una letra repetida 3 veces seguidas");
+   CHECK(Validador::motivoNombre("Aaarón") == "«Aaarón» tiene una letra repetida 3 veces seguidas");   // A y a
+   CHECK(Validador::motivoNombre("Ññña") == "«Ññña» tiene una letra repetida 3 veces seguidas");
+}
+
+// Regla 4: no más de 4 consonantes seguidas (Schmidt, con 4, pasa en la prueba de reales).
+TEST_CASE("Validador_motivoNombre_consonantes")
+{
+   CHECK(Validador::motivoNombre("Kstrnaj") == "«Kstrnaj» tiene más de 4 consonantes seguidas");
+   CHECK(Validador::motivoNombre("Abcdfga") == "«Abcdfga» tiene más de 4 consonantes seguidas");
+}
+
+// Regla 5: ningún grupo de 1 a 3 letras repetido 3 veces seguidas. "Dwdwdw" también se rechaza, pero antes, por
+// la regla 2 (no tiene vocales): las reglas se revisan en orden y se informa la primera que falla.
+TEST_CASE("Validador_motivoNombre_grupoRepetido")
+{
+   CHECK(Validador::motivoNombre("Dwdwdw") == "«Dwdwdw» no tiene vocales");
+   CHECK(Validador::motivoNombre("Bebebe") == "«Bebebe» repite un grupo de letras 3 veces seguidas");
+   CHECK(Validador::motivoNombre("Sasasa") == "«Sasasa» repite un grupo de letras 3 veces seguidas");
+   CHECK(Validador::motivoNombre("Lanlanlan") == "«Lanlanlan» repite un grupo de letras 3 veces seguidas");
+   CHECK(Validador::motivoNombre("Sasa") == "");   // solo 2 veces: se acepta
+}
+
+// Verifica los motivos de formato: vacío, y números o espacios mal puestos (la regex de siempre).
+TEST_CASE("Validador_motivoNombre_formato")
+{
+   CHECK(Validador::motivoNombre("") == "está vacío");
+   CHECK(Validador::motivoNombre("Juan3") == "use solo letras, separando las palabras con un espacio");
+   CHECK(Validador::motivoNombre("María  José") == "use solo letras, separando las palabras con un espacio");
+}
+
+// Verifica normalizarNombre: primera letra de cada palabra en mayúscula y el resto en minúscula, también con
+// tildes, ñ y ü; los espacios y un nombre ya normalizado no cambian.
+TEST_CASE("Validador_normalizarNombre")
+{
+   CHECK(Validador::normalizarNombre("danny") == "Danny");
+   CHECK(Validador::normalizarNombre("mARÍA josé") == "María José");
+   CHECK(Validador::normalizarNombre("ñañez") == "Ñañez");
+   CHECK(Validador::normalizarNombre("ÚRSULA") == "Úrsula");
+   CHECK(Validador::normalizarNombre("güiracocha") == "Güiracocha");
+   CHECK(Validador::normalizarNombre("GÜIRACOCHA") == "Güiracocha");
+   CHECK(Validador::normalizarNombre("de la cruz") == "De La Cruz");
+   CHECK(Validador::normalizarNombre("Ana") == "Ana");
+   CHECK(Validador::normalizarNombre("") == "");
+}
+
+// Verifica que una línea de registros.txt con un nombre que no parece real se rechace (usa validarNombre).
+TEST_CASE("Validador_validarLineaRegistro_nombreNoReal")
+{
+   CHECK(Validador::validarLineaRegistro(
+      "0001 | NUEVO PROFESOR | cédula=1710034065 | nombre=Sasasa | apellido=Pérez") == false);
+}
+
+// ---------------------------------------------------------------------
 // validarHora
 // ---------------------------------------------------------------------
 

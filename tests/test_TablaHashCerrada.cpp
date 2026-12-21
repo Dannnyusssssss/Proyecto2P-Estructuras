@@ -66,9 +66,9 @@ TEST_CASE("TablaHashCerrada_funcionHash_valoresConocidos")
    CHECK(tabla->funcionHash("A-101#07:00") == 0);
    CHECK(tabla->funcionHash("B-201#07:00") == 4);
    CHECK(tabla->funcionHash("A-102#09:00") == 4);   // colisiona con B-201#07:00
-   CHECK(tabla->funcionHash("LAB2#09:00") == 5);
-   CHECK(tabla->funcionHash("LAB3#09:00") == 3);
-   CHECK(tabla->funcionHash("LAB3#07:00") == 8);
+   CHECK(tabla->funcionHash("C-302#09:00") == 1);
+   CHECK(tabla->funcionHash("C-301#09:00") == 3);
+   CHECK(tabla->funcionHash("C-301#07:00") == 8);
    delete tabla;
 }
 
@@ -116,7 +116,7 @@ TEST_CASE("TablaHashCerrada_insertar_duplicada")
 // ---------------------------------------------------------------------
 
 // Verifica el sondeo: con B-201#07:00 en la casilla 4, A-102#09:00 (ideal 4) revisa 2 casillas
-// y queda en la 5; LAB2#09:00 (ideal 5) también revisa 2 y queda en la 6. Sin colisión, 1.
+// y queda en la 5; C-302#09:00 (ideal 1, libre) entra al primer intento. Sin colisión, 1.
 TEST_CASE("TablaHashCerrada_insertar_sondeos")
 {
    TablaHashCerrada* tabla = new TablaHashCerrada();
@@ -124,8 +124,8 @@ TEST_CASE("TablaHashCerrada_insertar_sondeos")
    CHECK(tabla->getSondeos() == 1);
    tabla->insertar("A-102#09:00", "0502341175");
    CHECK(tabla->getSondeos() == 2);
-   tabla->insertar("LAB2#09:00", "0104553219");
-   CHECK(tabla->getSondeos() == 2);
+   tabla->insertar("C-302#09:00", "0104553219");
+   CHECK(tabla->getSondeos() == 1);
    // Buscar sigue el mismo camino: A-102#09:00 se encuentra en el segundo intento
    std::string valor;
    CHECK(tabla->buscar("A-102#09:00", valor));
@@ -133,17 +133,17 @@ TEST_CASE("TablaHashCerrada_insertar_sondeos")
    delete tabla;
 }
 
-// Verifica las casillas finales de la secuencia de colisiones de la sección 18.4:
-// quedan en 0, 3, 4, 5 (sondeó desde 4), 6 (sondeó desde 5) y 8.
+// Verifica las casillas finales de la secuencia de la sección 18.4: quedan en 0, 1, 3, 4, 5 (sondeó desde 4) y 8.
+// mostrar recorre las casillas en orden, así que C-302#09:00 (casilla 1) sale antes que C-301#09:00 (casilla 3).
 TEST_CASE("TablaHashCerrada_insertar_colisionesCasillas")
 {
    TablaHashCerrada* tabla = new TablaHashCerrada();
    tabla->insertar("A-101#07:00", "1710034065");
-   tabla->insertar("LAB3#09:00", "1710034065");
+   tabla->insertar("C-301#09:00", "1710034065");
    tabla->insertar("B-201#07:00", "0926687856");
    tabla->insertar("A-102#09:00", "0502341175");
-   tabla->insertar("LAB2#09:00", "0104553219");
-   tabla->insertar("LAB3#07:00", "0926687856");
+   tabla->insertar("C-302#09:00", "0104553219");
+   tabla->insertar("C-301#07:00", "0926687856");
    CHECK(tabla->getCantidad() == 6);
    std::string impreso;
    {
@@ -152,12 +152,12 @@ TEST_CASE("TablaHashCerrada_insertar_colisionesCasillas")
       impreso = captura.texto();
    }
    CHECK(impreso == "[00] A-101#07:00 -> 1710034065 (en su casilla)\n"
-                    "[03] LAB3#09:00 -> 1710034065 (en su casilla)\n"
+                    "[01] C-302#09:00 -> 0104553219 (en su casilla)\n"
+                    "[03] C-301#09:00 -> 1710034065 (en su casilla)\n"
                     "[04] B-201#07:00 -> 0926687856 (en su casilla)\n"
                     "[05] A-102#09:00 -> 0502341175 (calculada: 04, se movió por colisión)\n"
-                    "[06] LAB2#09:00 -> 0104553219 (calculada: 05, se movió por colisión)\n"
-                    "[08] LAB3#07:00 -> 0926687856 (en su casilla)\n"
-                    "Casillas libres: 01 02 07 09 10\n");
+                    "[08] C-301#07:00 -> 0926687856 (en su casilla)\n"
+                    "Casillas libres: 02 06 07 09 10\n");
    delete tabla;
 }
 

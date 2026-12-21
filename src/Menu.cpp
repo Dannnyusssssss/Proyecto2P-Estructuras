@@ -174,7 +174,8 @@ void Menu::menuAdministrador(void)
             continue;   // todavía no se creó ningún Profesor, así que no hay nada que liberar
          }
 
-         // Nombre: se repite hasta que pase el Validador (solo letras, tildes y ñ)
+         // Nombre: se repite hasta que pase el Validador (solo letras, tildes y ñ, y que parezca real: decisión 65).
+         // Si se rechaza, motivoNombre dice qué regla falló ("«Juuuan» tiene una letra repetida 3 veces seguidas")
          std::string nombre;
          while (true)
          {
@@ -183,12 +184,16 @@ void Menu::menuAdministrador(void)
             {
                return;
             }
-            if (Validador::validarNombre(nombre))
+            std::string motivo = Validador::motivoNombre(nombre);   // "" si es válido
+            if (motivo.empty())
             {
                break;
             }
-            std::cout << Pantalla::error("Nombre inválido: use solo letras, separando las palabras con un espacio.") << std::endl;
+            std::cout << Pantalla::error("Nombre no válido: " + motivo + ".") << std::endl;
          }
+         // Decisión 65: ya validado, se guarda con mayúscula inicial en cada palabra ("maría josé" -> "María José").
+         // Así se muestra y así se escribe en registros.txt
+         nombre = Validador::normalizarNombre(nombre);
 
          // Apellido: mismas reglas que el nombre
          std::string apellido;
@@ -199,12 +204,14 @@ void Menu::menuAdministrador(void)
             {
                return;
             }
-            if (Validador::validarNombre(apellido))
+            std::string motivo = Validador::motivoNombre(apellido);
+            if (motivo.empty())
             {
                break;
             }
-            std::cout << Pantalla::error("Apellido inválido: use solo letras, separando las palabras con un espacio.") << std::endl;
+            std::cout << Pantalla::error("Apellido no válido: " + motivo + ".") << std::endl;
          }
+         apellido = Validador::normalizarNombre(apellido);
 
          // Los datos ya se validaron y la cédula no estaba repetida al leerla; agregarProfesor lo
          // vuelve a comprobar por dentro como protección (decisión 62)

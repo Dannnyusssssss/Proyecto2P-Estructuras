@@ -1900,3 +1900,15 @@ TEST_CASE("SistemaAsistencia_mostrarAsistenciasRegistro_vacia")
    CHECK(impreso == "No hay asistencias registradas.\n");
    delete sistema;
 }
+
+// Verifica que el sistema rechace un profesor cuyo nombre no parece real (decisión 65): agregarProfesor usa
+// validarNombre, así que la regla se cumple aunque no se pase por el menú. Quien llamó libera el profesor.
+TEST_CASE("SistemaAsistencia_agregarProfesor_nombreNoReal")
+{
+   SistemaAsistencia* sistema = new SistemaAsistencia();
+   Profesor* profesor = new Profesor("1710034065", "Dwdwdw", "Pérez");
+   CHECK(sistema->agregarProfesor(profesor) == false);
+   delete profesor;   // rechazado: la prueba sigue siendo su dueña (decisión 4)
+   CHECK_FALSE(sistema->existeProfesor("1710034065"));
+   delete sistema;
+}

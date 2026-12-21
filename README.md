@@ -47,7 +47,11 @@ Las franjas son fijas: bloques de 2 horas entre las 07:00 y las 21:00.
 Se hacen con expresiones regulares en la clase `Validador`:
 
 - **Cédula:** 10 dígitos, y además se comprueba que sea una cédula ecuatoriana real (provincia y dígito verificador).
-- **Nombre y apellido:** solo letras (con tildes y ñ) y espacios.
+- **Nombre y apellido:** solo letras (con tildes y ñ) y un espacio entre palabras. Además, cada palabra debe parecer
+  real (sin listas de nombres, solo reglas del idioma): entre 2 y 20 letras, al menos una vocal, ninguna letra repetida
+  3 veces seguidas, no más de 4 consonantes seguidas y ningún grupo de 1 a 3 letras repetido 3 veces seguidas
+  (`sasasa`). Si no cumple, se dice qué regla falló («Nombre no válido: «Juuuan» tiene una letra repetida 3 veces
+  seguidas.»). Se guarda con la primera letra de cada palabra en mayúscula (`maría josé` → `María José`).
 - **Hora:** formato `HH:MM` de 24 horas.
 - **Fecha:** formato `AAAA-MM-DD`, con control de días por mes y años bisiestos. Además se calcula el día de la semana para rechazar sábados y domingos.
 - **Opciones del menú:** solo números, sin ceros a la izquierda (`1` es válido; `01`, `00` y `001` no).
