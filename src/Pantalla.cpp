@@ -147,21 +147,24 @@ std::string Pantalla::encabezado(std::string fechaHora, std::string seccion, std
           separador();
 }
 
-// "  1  nombre", con el número en amarillo.
-std::string Pantalla::opcion(int numero, std::string nombre)
+// "  1  nombre", con el número en amarillo y, si hay, la técnica en gris al borde derecho.
+std::string Pantalla::opcion(int numero, std::string nombre, std::string tecnica)
 {
-   return "  " + pintar(std::to_string(numero), COLOR_AMARILLO) + "  " + nombre + "\n";
+   // dosLados no rellena cuando la derecha está vacía, y pintar no agrega códigos a un texto vacío
+   return dosLados("  " + pintar(std::to_string(numero), COLOR_AMARILLO) + "  " + nombre, pintar(tecnica, COLOR_GRIS));
 }
 
 // El menú entero, listo para escribir.
 std::string Pantalla::menu(std::string fechaHora, std::string seccion, std::string estado,
-                           const std::string* nombres, int cantidad, std::string textoCero)
+                           const std::string* nombres, int cantidad, std::string textoCero,
+                           const std::string* tecnicas)
 {
    std::string texto = encabezado(fechaHora, seccion, estado);
    // Las opciones se numeran desde 1; el arreglo se recorre con aritmética de punteros (regla 18)
    for (int i = 0; i < cantidad; i++)
    {
-      texto += opcion(i + 1, *(nombres + i));
+      // Sin arreglo de técnicas, la opción va sin texto a la derecha
+      texto += opcion(i + 1, *(nombres + i), (tecnicas == nullptr) ? "" : *(tecnicas + i));
    }
    texto += opcion(0, textoCero);   // la salida del menú va siempre al final
    texto += separador();

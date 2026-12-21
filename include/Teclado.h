@@ -8,8 +8,8 @@
 #include <string>
 
 // Clase Teclado
-// Responsabilidad: leer de la consola los datos que solo admiten ciertas teclas (cédula, NRC, aula, opciones de los
-// menús y respuestas s/n) y rechazar cada tecla inválida en el momento, con el motivo junto al campo (prevención de
+// Responsabilidad: leer de la consola los datos que solo admiten ciertas teclas (cédula, NRC, aula, vértice del
+// grafo, opciones de los menús y respuestas s/n) y rechazar cada tecla inválida en el momento, con el motivo junto al campo (prevención de
 // errores). No conoce las reglas del sistema ni valida cédulas: solo filtra teclas. Los nombres no pasan por aquí:
 // se leen con getline y se validan al presionar Enter (decisión 62).
 // Si la entrada no es una consola (por ejemplo, stdin redirigido desde un archivo), lee líneas completas con getline
@@ -38,12 +38,18 @@ public:
    // también se quita el guion). Devuelve el aula ("A-101"), o "" si se terminó la entrada.
    static std::string leerAula(void);
 
+   // Lee un vértice del grafo (paso 44). La primera tecla decide qué se escribe: un dígito empieza una cédula o un
+   // NRC (solo dígitos, hasta 10; Enter confirma con 5 o con 10) y una letra empieza un aula (mismo manejo que
+   // leerAula: mayúscula, guion automático y 3 dígitos). Enter con el campo vacío devuelve "" para volver.
+   // También devuelve "" si se terminó la entrada.
+   static std::string leerVertice(void);
+
    // Método puro (sin entrada ni salida): decide si la tecla se acepta en un campo que ya tiene 'texto' escrito.
    // Devuelve "" si se acepta, o el motivo del rechazo para mostrarlo junto al campo («solo dígitos»,
    // «opción entre 0 y 5», «presione Enter o Retroceso», etc.). Enter aceptado significa «confirmar».
-   // - campo: getCampoDigitos(), getCampoOpcion(), getCampoSiNo() o getCampoAula().
+   // - campo: getCampoDigitos(), getCampoOpcion(), getCampoSiNo(), getCampoAula() o getCampoVertice().
    // - minimo y maximo: en un campo de opción, el rango permitido; en un campo de dígitos, maximo es la cantidad
-   //   de dígitos (minimo no se usa); en los campos s/n y de aula no se usan.
+   //   de dígitos (minimo no se usa); en los campos s/n, de aula y de vértice no se usan.
    // - tecla: el código de la tecla. Enter es '\r' y Retroceso es '\b'; las teclas especiales (flechas, F1...)
    //   llegan como 256 + su código y nunca se aceptan.
    static std::string revisarTecla(int tecla, std::string texto, int campo, int minimo, int maximo);
@@ -51,7 +57,8 @@ public:
    // Método puro: devuelve cómo queda el campo después de una tecla que revisarTecla ya aceptó.
    // Retroceso quita el último carácter; Enter no cambia nada; cualquier otra tecla se agrega al final.
    // En el campo de aula además: la letra pasa a mayúscula, el primer dígito trae el guion delante ("A" + '1' ->
-   // "A-1") y al borrar el primer dígito también se quita el guion ("A-1" -> "A").
+   // "A-1") y al borrar el primer dígito también se quita el guion ("A-1" -> "A"). El vértice que empieza con una
+   // letra se escribe igual que un aula.
    static std::string aplicarTecla(int tecla, std::string texto, int campo);
 
    // Códigos de los tipos de campo, para llamar a revisarTecla (sin enum, regla 3)
@@ -59,6 +66,7 @@ public:
    static int getCampoOpcion(void);
    static int getCampoSiNo(void);
    static int getCampoAula(void);
+   static int getCampoVertice(void);
 
 private:
    // Tipos de campo
@@ -66,6 +74,7 @@ private:
    static const int CAMPO_OPCION = 2;
    static const int CAMPO_SI_NO = 3;
    static const int CAMPO_AULA = 4;
+   static const int CAMPO_VERTICE = 5;
 
    // Códigos de las teclas que tienen un significado propio
    static const int TECLA_ENTER = 13;       // '\r': así llega Enter con _getch

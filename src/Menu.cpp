@@ -7,9 +7,9 @@
 
 // Archivo: Menu.cpp
 // Contiene la implementación de la clase Menu.
-// Los nombres y los vértices del grafo se leen por líneas completas con std::getline y se validan al
-// presionar Enter. La cédula, el NRC, el aula, las opciones y las respuestas s/n se leen con Teclado, que no
-// deja escribir teclas inválidas (decisión 63).
+// Los nombres y apellidos se leen por líneas completas con std::getline y se validan al presionar Enter.
+// La cédula, el NRC, el aula, los vértices del grafo, las opciones y las respuestas s/n se leen con Teclado, que
+// no deja escribir teclas inválidas (decisión 63).
 // Los colores los pone Pantalla: verde para lo que salió bien y rojo para rechazos y errores (decisión 64).
 // La fecha y la hora de cada registro no se escriben: salen del reloj de la PC (decisión 46).
 // Las pantallas siguen el estilo A (decisión 64): Pantalla arma los textos y este archivo decide el flujo.
@@ -741,6 +741,9 @@ void Menu::menuEstructuras(void)
    std::string nombres[7] = {"Buscar profesor por cédula", "Cédulas en orden", "Comparar métodos de búsqueda",
                              "Asistencias en orden", "Tabla de asistencias", "Ocupación de aulas",
                              "Relación profesores, NRC y aulas"};
+   // Paso 44: la técnica de cada opción, a la derecha y en gris. Solo en este menú
+   std::string tecnicas[7] = {"árbol binario", "trie y radix", "secuencial y binaria", "Shellsort", "hash abierto",
+                              "hash cerrado", "grafo"};
    while (true)
    {
       // Línea de estado: tamaño del árbol de profesores y ocupación del hash cerrado de aulas
@@ -753,7 +756,7 @@ void Menu::menuEstructuras(void)
                            " · Aulas: " + std::to_string(ocupadas) + " de " +
                            Pantalla::contar(capacidad, "casilla", "casillas");
       std::cout << std::endl
-                << Pantalla::menu(textoFechaHora(), "CONSULTAS AVANZADAS", estado, nombres, 7, "Volver");
+                << Pantalla::menu(textoFechaHora(), "CONSULTAS AVANZADAS", estado, nombres, 7, "Volver", tecnicas);
 
       // Decisión 63: una tecla del 0 al 7, confirmada con Enter
       int opcion = Teclado::leerOpcion(0, 7);
@@ -916,16 +919,15 @@ void Menu::menuEstructuras(void)
          }
 
          // Vértice de inicio: se repite hasta que exista en el grafo; Enter vacío vuelve al menú.
+         // Paso 44: Teclado solo deja escribir una cédula, un NRC o un aula con su formato (la primera tecla decide).
          // bfsGrafo devuelve "" cuando el vértice no existe, así que también sirve para comprobarlo
          std::string origen;
          std::string porNiveles;
          while (true)
          {
             std::cout << Pantalla::pregunta("Cédula, NRC o aula de inicio (Enter para volver)");
-            if (!std::getline(std::cin, origen))
-            {
-               return;   // se terminó la entrada
-            }
+            // "" es Enter vacío o fin de la entrada: en los dos casos se vuelve, y el menú sale si se terminó
+            origen = Teclado::leerVertice();
             if (origen.empty())
             {
                break;
@@ -948,10 +950,7 @@ void Menu::menuEstructuras(void)
          // Destino opcional: muestra cómo se conectan los dos vértices
          std::string destino;
          std::cout << Pantalla::pregunta("Cédula, NRC o aula de destino para ver el camino (Enter para omitir)");
-         if (!std::getline(std::cin, destino))
-         {
-            return;
-         }
+         destino = Teclado::leerVertice();   // mismo filtro que el inicio; "" omite el camino
          if (!destino.empty())
          {
             std::string camino = sistema->caminoGrafo(origen, destino);

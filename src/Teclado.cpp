@@ -39,6 +39,11 @@ int Teclado::getCampoAula(void)
    return CAMPO_AULA;
 }
 
+int Teclado::getCampoVertice(void)
+{
+   return CAMPO_VERTICE;
+}
+
 // Decide si una tecla se acepta. No lee ni escribe nada: por eso se puede probar con doctest.
 std::string Teclado::revisarTecla(int tecla, std::string texto, int campo, int minimo, int maximo)
 {
@@ -117,6 +122,42 @@ std::string Teclado::revisarTecla(int tecla, std::string texto, int campo, int m
       return "solo s o n";
    }
 
+   // Vértice del grafo (paso 44): la primera tecla decide qué se escribe. Un dígito empieza una cédula o un NRC;
+   // una letra empieza un aula, que sigue las reglas del campo de aula
+   if (campo == CAMPO_VERTICE)
+   {
+      if (escritos == 0)
+      {
+         if (tecla == TECLA_ENTER || esDigito)
+         {
+            return "";   // Enter con el campo vacío es «volver»; un dígito empieza una cédula o un NRC
+         }
+         // ¿Es una letra? Se le pregunta al campo de aula, que solo acepta una letra como primera tecla
+         bool esLetra = revisarTecla(tecla, texto, CAMPO_AULA, 0, 0).empty();
+         return esLetra ? "" : "empiece con un dígito o una letra";
+      }
+      // Lo ya escrito empieza con un dígito o con una letra; con una letra, se revisa como un aula
+      bool esNumero = Validador::validarOpcionMenu(texto.substr(0, 1));
+      if (!esNumero)
+      {
+         return revisarTecla(tecla, texto, CAMPO_AULA, 0, 0);
+      }
+      if (tecla == TECLA_ENTER)
+      {
+         // Solo hay dos largos posibles: 5 (NRC) y 10 (cédula)
+         return (escritos == 5 || escritos == 10) ? "" : "NRC de 5 dígitos o cédula de 10";
+      }
+      if (!esDigito)
+      {
+         return "solo dígitos";
+      }
+      if (escritos >= 10)
+      {
+         return "máximo 10 dígitos";
+      }
+      return "";
+   }
+
    // Aula con formato fijo A-101 (paso 42): letra, guion y 3 dígitos. 'texto' ya incluye el guion si se escribió
    if (campo == CAMPO_AULA)
    {
@@ -158,12 +199,18 @@ std::string Teclado::revisarTecla(int tecla, std::string texto, int campo, int m
       return "";
    }
 
-   return "campo desconocido";   // no debería ocurrir: los cuatro campos se cubren arriba
+   return "campo desconocido";   // no debería ocurrir: los cinco campos se cubren arriba
 }
 
 // Cómo queda el campo con una tecla ya aceptada. No lee ni escribe nada: se prueba con doctest.
 std::string Teclado::aplicarTecla(int tecla, std::string texto, int campo)
 {
+   // El vértice que empieza con una letra se escribe como un aula (paso 44). Se mira la primera letra ya escrita
+   // o, si el campo está vacío, la tecla que llega
+   std::string primera = texto.empty() ? std::string(1, static_cast<char>(tecla)) : texto.substr(0, 1);
+   bool comoAula = (campo == CAMPO_AULA) ||
+                   (campo == CAMPO_VERTICE && !Validador::validarOpcionMenu(primera));
+
    if (tecla == TECLA_RETROCESO)
    {
       if (texto.empty())
@@ -172,7 +219,7 @@ std::string Teclado::aplicarTecla(int tecla, std::string texto, int campo)
       }
       texto.erase(texto.size() - 1);   // quita el último carácter
       // En el aula, si lo que queda termina en guion es porque se borró el primer dígito: el guion se va con él
-      if (campo == CAMPO_AULA && !texto.empty() && texto[texto.size() - 1] == '-')
+      if (comoAula && !texto.empty() && texto[texto.size() - 1] == '-')
       {
          texto.erase(texto.size() - 1);
       }
@@ -183,7 +230,7 @@ std::string Teclado::aplicarTecla(int tecla, std::string texto, int campo)
       return texto;   // Enter confirma: no cambia lo escrito
    }
    std::string caracter(1, static_cast<char>(tecla));
-   if (campo == CAMPO_AULA)
+   if (comoAula)
    {
       if (texto.empty())
       {
@@ -195,6 +242,17 @@ std::string Teclado::aplicarTecla(int tecla, std::string texto, int campo)
       }
    }
    return texto + caracter;
+}
+
+// Lee un vértice del grafo (cédula, NRC o aula), confirmado con Enter; Enter vacío devuelve "".
+std::string Teclado::leerVertice(void)
+{
+   std::string escrito;
+   if (!leerCampo(CAMPO_VERTICE, 0, 0, escrito))
+   {
+      return "";   // se terminó la entrada: también "", y el menú sale en la próxima lectura
+   }
+   return escrito;
 }
 
 // Lee un aula A-101, confirmada con Enter.

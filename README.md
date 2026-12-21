@@ -51,7 +51,8 @@ Se hacen con expresiones regulares en la clase `Validador`:
   real (sin listas de nombres, solo reglas del idioma): entre 2 y 20 letras, al menos una vocal, ninguna letra repetida
   3 veces seguidas, no más de 4 consonantes seguidas y ningún grupo de 1 a 3 letras repetido 3 veces seguidas
   (`sasasa`). Si no cumple, se dice qué regla falló («Nombre no válido: «Juuuan» tiene una letra repetida 3 veces
-  seguidas.»). Se guarda con la primera letra de cada palabra en mayúscula (`maría josé` → `María José`).
+  seguidas.»). Se guarda con la primera letra de cada palabra en mayúscula (`maría josé` → `María José`); «de»,
+  «del», «la», «las» y «los» quedan en minúscula salvo al inicio (`DE LA CRUZ` → `De la Cruz`).
 - **Hora:** formato `HH:MM` de 24 horas.
 - **Fecha:** formato `AAAA-MM-DD`, con control de días por mes y años bisiestos. Además se calcula el día de la semana para rechazar sábados y domingos.
 - **Opciones del menú:** solo números, sin ceros a la izquierda (`1` es válido; `01`, `00` y `001` no).
@@ -171,7 +172,10 @@ tecla válida.
   «(máximo 3 dígitos)»). Enter solo confirma el aula completa («(faltan 2 dígitos)»). Retroceso borra la última
   tecla; al borrar el primer dígito también se quita el guion.
 - **Preguntas s/n** (por ejemplo «¿Abrir en ventana?»): igual que una opción, pero solo con s o n; Enter confirma.
-- **Nombre, apellido y vértices del grafo:** se escriben normalmente y se revisan al presionar Enter.
+- **Vértice del grafo (cédula, NRC o aula):** la primera tecla decide. Un dígito empieza una cédula o un NRC: solo
+  dígitos, hasta 10, y Enter confirma con 5 (NRC) o 10 (cédula). Una letra empieza un aula y se escribe igual que en
+  el campo de aula (`A-101`). Enter con el campo vacío vuelve (o, en el destino, omite el camino).
+- **Nombre y apellido:** se escriben normalmente y se revisan al presionar Enter.
 - **Ctrl+C** en un campo de números, aula u opciones cierra el programa.
 
 Si la entrada viene de un archivo (`.\asistencia.exe < datos.txt`), cada línea es un dato y se le aplican las
@@ -216,7 +220,8 @@ Opción ›
 - **Registro de asistencia** (estado: «Hoy: día laborable», «Hoy: feriado (nombre)» o «Hoy: fin de semana»): se pide
   la cédula una sola vez (queda en la sección: `REGISTRO DE ASISTENCIA · 1710034065`) y luego: 1 Marcar entrada ·
   2 Marcar salida · 3 Ver mis asistencias. La fecha y la hora salen del reloj.
-- **Consultas avanzadas** (estado: nodos y altura del árbol, y ocupación del hash cerrado de aulas):
+- **Consultas avanzadas** (estado: nodos y altura del árbol, y ocupación del hash cerrado de aulas). Cada opción
+  muestra a la derecha, en gris, la técnica que usa:
   1. Buscar profesor por cédula (árbol binario y recorridos): busca la cédula en el árbol, dice cuántas
      comparaciones hizo, dibuja el árbol con sus recorridos preorden, inorden y postorden, y ofrece abrirlo en una
      ventana.

@@ -42,6 +42,7 @@ public:
 
    // Agregado en el paso 43 (decisión 65): devuelve el nombre con la primera letra de cada palabra en mayúscula
    // y el resto en minúscula, también con tildes, ñ y ü ("mARÍA josé" -> "María José", "ñañez" -> "Ñañez").
+   // Paso 44: "de", "del", "la", "las" y "los" quedan en minúscula salvo al inicio ("de la cruz" -> "De la Cruz").
    // Supone que el nombre ya pasó validarNombre; los espacios no cambian.
    static std::string normalizarNombre(std::string nombre);
 

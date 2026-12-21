@@ -52,14 +52,17 @@ public:
    //   ─────────────────────────────────────────────────────────────────────
    static std::string encabezado(std::string fechaHora, std::string seccion, std::string estado);
 
-   // Una opción numerada: "  1  nombre", con el número en amarillo. Con salto de línea.
-   static std::string opcion(int numero, std::string nombre);
+   // Una opción numerada: "  1  nombre", con el número en amarillo. Si tecnica no está vacía (paso 44), va a la
+   // derecha, pegada al borde y en gris ("árbol binario"). Con salto de línea.
+   static std::string opcion(int numero, std::string nombre, std::string tecnica = "");
 
    // Pantalla de menú completa: encabezado, las 'cantidad' opciones numeradas desde 1, la opción 0 con textoCero
    // («Volver» o «Salir»), un separador y la invitación «Opción › » (sin salto de línea).
-   // nombres es un arreglo de 'cantidad' textos.
+   // nombres es un arreglo de 'cantidad' textos. tecnicas (paso 44) es opcional: un arreglo de 'cantidad' textos
+   // que van a la derecha de cada opción, o nullptr para no mostrar nada (lo usa solo Consultas avanzadas).
    static std::string menu(std::string fechaHora, std::string seccion, std::string estado,
-                           const std::string* nombres, int cantidad, std::string textoCero);
+                           const std::string* nombres, int cantidad, std::string textoCero,
+                           const std::string* tecnicas = nullptr);
 
    // Línea corta que dice qué se está viendo, seguida de un separador. Va al comienzo de cada resultado.
    static std::string titulo(std::string texto);

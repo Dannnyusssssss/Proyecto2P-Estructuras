@@ -181,9 +181,23 @@ TEST_CASE("Validador_normalizarNombre")
    CHECK(Validador::normalizarNombre("ÚRSULA") == "Úrsula");
    CHECK(Validador::normalizarNombre("güiracocha") == "Güiracocha");
    CHECK(Validador::normalizarNombre("GÜIRACOCHA") == "Güiracocha");
-   CHECK(Validador::normalizarNombre("de la cruz") == "De La Cruz");
+   CHECK(Validador::normalizarNombre("de la cruz") == "De la Cruz");   // partícula inicial en mayúscula
    CHECK(Validador::normalizarNombre("Ana") == "Ana");
    CHECK(Validador::normalizarNombre("") == "");
+}
+
+// Verifica las partículas (paso 44): de, del, la, las y los quedan en minúscula si no son la primera palabra, aunque
+// se escriban en mayúscula; al inicio llevan mayúscula. Una palabra que solo empieza como partícula ("Delia",
+// "Lasso") no cuenta como partícula.
+TEST_CASE("Validador_normalizarNombre_particulas")
+{
+   CHECK(Validador::normalizarNombre("DE LA CRUZ") == "De la Cruz");
+   CHECK(Validador::normalizarNombre("maría de los ángeles") == "María de los Ángeles");
+   CHECK(Validador::normalizarNombre("juan DEL castillo") == "Juan del Castillo");
+   CHECK(Validador::normalizarNombre("ana de las casas") == "Ana de las Casas");
+   CHECK(Validador::normalizarNombre("del pozo") == "Del Pozo");
+   CHECK(Validador::normalizarNombre("los") == "Los");
+   CHECK(Validador::normalizarNombre("delia lasso") == "Delia Lasso");
 }
 
 // Verifica que una línea de registros.txt con un nombre que no parece real se rechace (usa validarNombre).

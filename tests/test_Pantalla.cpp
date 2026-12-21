@@ -124,6 +124,34 @@ TEST_CASE("Pantalla_menu_completo")
    CHECK(texto.back() == ' ');
 }
 
+// Verifica la técnica a la derecha (paso 44): con texto, la línea mide justo el ancho y termina en la técnica; sin
+// técnica, la opción queda como siempre.
+TEST_CASE("Pantalla_opcion_conTecnica")
+{
+   std::string texto = Pantalla::opcion(1, "Buscar profesor por cédula", "árbol binario");
+   std::string linea = texto.substr(0, texto.size() - 1);
+   CHECK(linea.find("  1  Buscar profesor por cédula") == 0);
+   CHECK(Pantalla::columnas(linea) == Pantalla::getAncho());
+   CHECK(linea.substr(linea.size() - std::string("árbol binario").size()) == "árbol binario");
+   CHECK(Pantalla::opcion(0, "Volver", "") == "  0  Volver\n");
+}
+
+// Verifica el menú con el arreglo de técnicas: cada opción numerada lleva la suya a la derecha y la opción 0
+// ninguna. Con los colores encendidos, la técnica va en gris.
+TEST_CASE("Pantalla_menu_conTecnicas")
+{
+   std::string nombres[2] = {"Cédulas en orden", "Ocupación de aulas"};
+   std::string tecnicas[2] = {"trie y radix", "hash cerrado"};
+   std::string texto = Pantalla::menu("f", "CONSULTAS AVANZADAS", "e", nombres, 2, "Volver", tecnicas);
+   CHECK(AyudaPantalla::linea(texto, 3) == Pantalla::dosLados("  1  Cédulas en orden", "trie y radix").substr(0,
+         Pantalla::dosLados("  1  Cédulas en orden", "trie y radix").size() - 1));
+   CHECK(Pantalla::columnas(AyudaPantalla::linea(texto, 4)) == Pantalla::getAncho());
+   CHECK(AyudaPantalla::linea(texto, 5) == "  0  Volver");
+   Pantalla::setColores(true);
+   CHECK(Pantalla::opcion(1, "Cédulas en orden", "trie y radix").find("\x1b[90mtrie y radix\x1b[0m") != std::string::npos);
+   Pantalla::setColores(false);
+}
+
 // Verifica un menú sin opciones numeradas: solo la opción 0.
 TEST_CASE("Pantalla_menu_soloCero")
 {

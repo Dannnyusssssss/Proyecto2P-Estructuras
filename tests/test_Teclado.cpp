@@ -35,6 +35,18 @@ public:
       return Teclado::revisarTecla(tecla, texto, Teclado::getCampoAula(), 0, 0);
    }
 
+   // Revisa una tecla en un campo de vértice del grafo que ya tiene 'texto' escrito
+   static std::string vertice(int tecla, std::string texto)
+   {
+      return Teclado::revisarTecla(tecla, texto, Teclado::getCampoVertice(), 0, 0);
+   }
+
+   // Cómo queda un campo de vértice después de una tecla aceptada
+   static std::string aplicarVertice(int tecla, std::string texto)
+   {
+      return Teclado::aplicarTecla(tecla, texto, Teclado::getCampoVertice());
+   }
+
    // Cómo queda un campo de aula después de una tecla aceptada
    static std::string aplicarAula(int tecla, std::string texto)
    {
@@ -51,6 +63,10 @@ TEST_CASE("Teclado_getCampos_distintos")
    CHECK(Teclado::getCampoAula() != Teclado::getCampoDigitos());
    CHECK(Teclado::getCampoAula() != Teclado::getCampoOpcion());
    CHECK(Teclado::getCampoAula() != Teclado::getCampoSiNo());
+   CHECK(Teclado::getCampoVertice() != Teclado::getCampoDigitos());
+   CHECK(Teclado::getCampoVertice() != Teclado::getCampoOpcion());
+   CHECK(Teclado::getCampoVertice() != Teclado::getCampoSiNo());
+   CHECK(Teclado::getCampoVertice() != Teclado::getCampoAula());
 }
 
 // Verifica que en un campo de dígitos se acepten del 0 al 9 (límites incluidos), con el campo vacío o a medias.
@@ -276,4 +292,69 @@ TEST_CASE("Teclado_aplicarTecla_otrosCampos")
    CHECK(Teclado::aplicarTecla('3', "", Teclado::getCampoOpcion()) == "3");
    CHECK(Teclado::aplicarTecla('s', "", Teclado::getCampoSiNo()) == "s");   // la s no pasa a mayúscula
    CHECK(Teclado::aplicarTecla('\r', "s", Teclado::getCampoSiNo()) == "s");
+}
+
+// ---------------------------------------------------------------------
+// Vértice del grafo: cédula, NRC o aula (paso 44)
+// ---------------------------------------------------------------------
+
+// Verifica la primera tecla: Enter vacío se acepta (volver), un dígito o una letra empiezan el vértice; un signo,
+// la ñ o una tecla especial se rechazan diciendo qué se puede escribir.
+TEST_CASE("Teclado_revisarTecla_verticePrimeraTecla")
+{
+   CHECK(AyudaTeclado::vertice('\r', "") == "");
+   CHECK(AyudaTeclado::vertice('1', "") == "");
+   CHECK(AyudaTeclado::vertice('0', "") == "");
+   CHECK(AyudaTeclado::vertice('a', "") == "");
+   CHECK(AyudaTeclado::vertice('Z', "") == "");
+   CHECK(AyudaTeclado::vertice('-', "") == "empiece con un dígito o una letra");
+   CHECK(AyudaTeclado::vertice(' ', "") == "empiece con un dígito o una letra");
+   CHECK(AyudaTeclado::vertice(0xC3, "") == "empiece con un dígito o una letra");
+   CHECK(AyudaTeclado::vertice(256 + 72, "") == "empiece con un dígito o una letra");
+}
+
+// Verifica el vértice numérico: solo dígitos, hasta 10.
+TEST_CASE("Teclado_revisarTecla_verticeNumero")
+{
+   CHECK(AyudaTeclado::vertice('5', "1234") == "");
+   CHECK(AyudaTeclado::vertice('9', "171003406") == "");          // el décimo dígito
+   CHECK(AyudaTeclado::vertice('1', "1710034065") == "máximo 10 dígitos");
+   CHECK(AyudaTeclado::vertice('a', "123") == "solo dígitos");
+   CHECK(AyudaTeclado::vertice('-', "1") == "solo dígitos");
+}
+
+// Verifica Enter con un vértice numérico: solo confirma con 5 (NRC) o 10 (cédula); con 1, 4, 6 o 9 avisa.
+TEST_CASE("Teclado_revisarTecla_verticeNumeroEnter")
+{
+   CHECK(AyudaTeclado::vertice('\r', "12345") == "");
+   CHECK(AyudaTeclado::vertice('\r', "1710034065") == "");
+   CHECK(AyudaTeclado::vertice('\r', "1") == "NRC de 5 dígitos o cédula de 10");
+   CHECK(AyudaTeclado::vertice('\r', "1234") == "NRC de 5 dígitos o cédula de 10");
+   CHECK(AyudaTeclado::vertice('\r', "123456") == "NRC de 5 dígitos o cédula de 10");
+   CHECK(AyudaTeclado::vertice('\r', "171003406") == "NRC de 5 dígitos o cédula de 10");
+}
+
+// Verifica el vértice que empieza con una letra: sigue las reglas del aula (guion, 3 dígitos, Enter completo).
+TEST_CASE("Teclado_revisarTecla_verticeAula")
+{
+   CHECK(AyudaTeclado::vertice('1', "A") == "");
+   CHECK(AyudaTeclado::vertice('-', "A") == "");
+   CHECK(AyudaTeclado::vertice('B', "A") == "solo dígitos");
+   CHECK(AyudaTeclado::vertice('1', "A-101") == "máximo 3 dígitos");
+   CHECK(AyudaTeclado::vertice('\r', "A-1") == "faltan 2 dígitos");
+   CHECK(AyudaTeclado::vertice('\r', "A-101") == "");
+   CHECK(AyudaTeclado::vertice('\b', "") == "nada que borrar");
+}
+
+// Verifica cómo se escribe el vértice: los números quedan tal cual (sin guion ni mayúsculas) y el aula pasa la
+// letra a mayúscula, agrega el guion con el primer dígito y lo quita al borrarlo.
+TEST_CASE("Teclado_aplicarTecla_vertice")
+{
+   CHECK(AyudaTeclado::aplicarVertice('1', "") == "1");
+   CHECK(AyudaTeclado::aplicarVertice('7', "1") == "17");             // sin guion automático
+   CHECK(AyudaTeclado::aplicarVertice('\b', "17") == "1");
+   CHECK(AyudaTeclado::aplicarVertice('a', "") == "A");
+   CHECK(AyudaTeclado::aplicarVertice('1', "A") == "A-1");
+   CHECK(AyudaTeclado::aplicarVertice('\b', "A-1") == "A");
+   CHECK(AyudaTeclado::aplicarVertice('\r', "12345") == "12345");
 }

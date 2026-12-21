@@ -189,29 +189,40 @@ std::string Validador::motivoPalabra(std::string palabra)
    return "";
 }
 
-// Agregado en el paso 43 (decisión 65).
-// Todo a minúsculas y luego la primera letra de cada palabra a mayúscula.
+// Agregado en el paso 43 (decisión 65); partículas en el paso 44.
+// Todo a minúsculas y luego la primera letra de cada palabra a mayúscula, salvo las partículas que no van al inicio.
 std::string Validador::normalizarNombre(std::string nombre)
 {
+   // Partículas de los nombres compuestos ("María de los Ángeles", "De la Cruz"): van en minúscula, salvo que
+   // sean la primera palabra. Es una regla del idioma, no una lista de nombres (decisión 47)
+   static const std::regex particula(R"(^(?:de|del|la|las|los)$)");
    std::string minusculas = convertirLetras(nombre, false);
    std::string resultado;
-   bool inicioDePalabra = true;   // la primera letra del texto y la que sigue a cada espacio
-   std::string::size_type i = 0;
-   while (i < minusculas.size())
+   std::string::size_type inicio = 0;
+   // Se recorre palabra por palabra, como en motivoNombre: cada una termina en un espacio o en el final
+   while (inicio < minusculas.size())
    {
-      if (minusculas[i] == ' ')
+      std::string::size_type fin = minusculas.find(' ', inicio);
+      if (fin == std::string::npos)
       {
-         resultado += ' ';
-         inicioDePalabra = true;
-         i++;
-         continue;
+         fin = minusculas.size();
       }
-      // Una letra con tilde, ñ o ü empieza con el byte 0xC3 y ocupa 2 bytes; las demás, 1
-      std::string::size_type largo = (static_cast<unsigned char>(minusculas[i]) == 0xC3) ? 2 : 1;
-      std::string letra = minusculas.substr(i, largo);
-      resultado += inicioDePalabra ? convertirLetras(letra, true) : letra;
-      inicioDePalabra = false;
-      i += largo;
+      std::string palabra = minusculas.substr(inicio, fin - inicio);
+      if (inicio > 0 && std::regex_match(palabra, particula))
+      {
+         resultado += palabra;   // partícula en medio del nombre: queda toda en minúscula
+      }
+      else if (!palabra.empty())
+      {
+         // Una letra con tilde, ñ o ü empieza con el byte 0xC3 y ocupa 2 bytes; las demás, 1
+         std::string::size_type largo = (static_cast<unsigned char>(palabra[0]) == 0xC3) ? 2 : 1;
+         resultado += convertirLetras(palabra.substr(0, largo), true) + palabra.substr(largo);
+      }
+      if (fin < minusculas.size())
+      {
+         resultado += ' ';   // el espacio que separa esta palabra de la siguiente
+      }
+      inicio = fin + 1;
    }
    return resultado;
 }
