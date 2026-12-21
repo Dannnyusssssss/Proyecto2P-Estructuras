@@ -80,6 +80,20 @@ public:
    // y un salto de línea. Las horas que falten se muestran como "--:--".
    void mostrar(void) const override;
 
+   // Agregado en el paso 47: igual que mostrar(), pero si falta la salida (estado 1) la compara con el reloj
+   // que le pasa quien llama (fechaActual "AAAA-MM-DD" y horaActual; solo se consulta, no se libera):
+   //   - si la ventana de salida todavía no termina, la salida dice "pendiente" y el estado no cambia;
+   //   - si ya terminó, la salida dice "no la marcó" y el estado se muestra como "Incompleta".
+   // Con horaActual nullptr no hay con qué comparar y se muestra igual que mostrar() ("--:--").
+   void mostrar(std::string fechaActual, Hora* horaActual) const;
+
+   // Agregado en el paso 47: devuelve true si hay entrada sin salida (estado 1) y la ventana de salida
+   // todavía no terminó: la fecha es posterior a fechaActual, o es la misma y horaActual no pasó de
+   // horaFinal + 10 min (la franja dura 2 horas, así que el fin es horaInicioFranja + 130 min).
+   // Devuelve false si el estado no es 1, si horaActual es nullptr o si la ventana ya pasó.
+   // Solo consulta horaActual: no la libera.
+   bool salidaPendiente(std::string fechaActual, Hora* horaActual) const;
+
    // Devuelve true si el estado es 2 (entrada y salida registradas).
    bool estaCompleta(void) const;
 
@@ -100,6 +114,9 @@ private:
    static const int SIN_REGISTRO = 0;         // estado inicial: sin entrada ni salida
    static const int ENTRADA_REGISTRADA = 1;   // estado tras registrar la entrada
    static const int COMPLETA = 2;             // estado tras registrar la salida
+   // Paso 47: minutos desde el inicio de la franja hasta el fin de su ventana de salida
+   // (2 horas de clase más los 10 minutos de la ventana, sección 1)
+   static const int MINUTOS_FIN_SALIDA = 130;
 
    std::string cedulaProfesor;   // cédula del profesor que registra la asistencia
    std::string fecha;            // fecha de la asistencia en formato "AAAA-MM-DD"

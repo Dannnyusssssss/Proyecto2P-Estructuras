@@ -91,7 +91,11 @@ public:
    // y debe tener lugar para getCantidad() enteros. La ventana lo usa para resaltar lo que alcanza el BFS.
    void obtenerNiveles(int origen, int* niveles) const;
 
-   // Muestra la matriz de adyacencia con el número y el nombre de cada vértice.
+   // Muestra la matriz de adyacencia. Formato del paso 47, que entra en 72 columnas con hasta 40 vértices:
+   // vértices numerados desde 1, celdas de un carácter ("1" si hay arista, "·" si no) con un espacio cada
+   // 10 columnas, encabezado de columnas en dos filas (decenas y unidades) y, debajo, la leyenda
+   // "N = nombre del vértice" en dos columnas. Con más de 40 vértices, la matriz se parte en bloques de
+   // 40 columnas ("Columnas 41 a 80:"). Con el grafo vacío muestra "(grafo vacío)".
    void mostrarMatriz(void) const;
 
    // Muestra cada vértice con sus vecinos debajo, dibujados con ramas. Con ramasUnicode == true
@@ -100,6 +104,11 @@ public:
 
 protected:
 private:
+   // Paso 47: columnas de la matriz que se muestran juntas (40 celdas + 3 separadores + el número de fila
+   // entran en 72 columnas) y ancho de la columna izquierda de la leyenda (dos columnas de 36 = 72).
+   static const int COLUMNAS_POR_BLOQUE = 40;
+   static const int ANCHO_LEYENDA = 36;
+
    std::string* nombres;   // arreglo dinámico con el nombre de cada vértice (el grafo es su dueño)
    int** matriz;           // matriz de adyacencia: arreglo dinámico de filas de enteros 0 o 1
    int cantidad;           // vértices guardados

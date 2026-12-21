@@ -6,6 +6,7 @@
 #include "Grafo.h"
 #include <iostream>
 #include <iomanip>
+#include <sstream>   // paso 47: armar la columna izquierda de la leyenda para medirla
 
 // Empieza sin vértices; la matriz de 8 x 8 se crea llena de ceros (sin conexiones).
 Grafo::Grafo() : nombres(new std::string[8]), matriz(nullptr), cantidad(0), capacidad(8)
@@ -310,7 +311,12 @@ void Grafo::obtenerNiveles(int origen, int* niveles) const
    delete[] previo;
 }
 
-// Las columnas se numeran en lugar de llevar el nombre, porque una cédula es muy ancha.
+// Formato del paso 47, pensado para 72 columnas: los vértices se numeran desde 1 y cada celda ocupa un
+// solo carácter ("1" si hay arista, "·" si no), con un espacio cada 10 columnas para no perderse.
+// Como el número de una columna no cabe en un carácter, el encabezado va en dos filas: arriba las
+// decenas y abajo las unidades (la columna 23 se lee "2" sobre "3"). Los nombres van en una leyenda
+// al final, en dos columnas, porque una cédula es demasiado ancha para ponerla en la matriz.
+// Con más de 40 vértices la matriz se parte en bloques de 40 columnas, uno debajo del otro.
 void Grafo::mostrarMatriz(void) const
 {
    if (cantidad == 0)
@@ -319,39 +325,110 @@ void Grafo::mostrarMatriz(void) const
       return;
    }
 
-   // El ancho de la columna de nombres es el del nombre más largo, para que la matriz quede alineada.
-   // Las aulas y las cédulas no llevan tildes, así que size() coincide con lo que se ve en pantalla
-   int ancho = 0;
-   for (int i = 0; i < cantidad; i++)
-   {
-      int largo = static_cast<int>((nombres + i)->size());
-      if (largo > ancho)
-      {
-         ancho = largo;
-      }
-   }
-
    // setfill(' ') porque otra parte del programa pudo dejar '0' como relleno en std::cout
    std::cout << std::setfill(' ');
 
-   // Encabezado: espacio del número (3) y del nombre, y luego el número de cada columna
-   std::cout << std::string(ancho + 4, ' ');
-   for (int j = 0; j < cantidad; j++)
+   // Ancho del número de fila: las cifras del último vértice, mínimo 2 (con 40 vértices, " 9" y "40")
+   int anchoNumero = static_cast<int>(std::to_string(cantidad).size());
+   if (anchoNumero < 2)
    {
-      std::cout << std::setw(4) << j;
+      anchoNumero = 2;
    }
-   std::cout << std::endl;
+   std::string margen(anchoNumero + 2, ' ');   // lo que ocupa "NN  " al inicio de cada fila
 
-   // Una fila por vértice: su número, su nombre y sus 0 y 1
-   for (int i = 0; i < cantidad; i++)
+   // Cada bloque cubre las columnas [inicio, fin): con 40 vértices o menos hay un solo bloque
+   for (int inicio = 0; inicio < cantidad; inicio += COLUMNAS_POR_BLOQUE)
    {
-      std::cout << std::setw(3) << i << " " << *(nombres + i)
-                << std::string(ancho - static_cast<int>((nombres + i)->size()), ' ');
-      for (int j = 0; j < cantidad; j++)
+      int fin = inicio + COLUMNAS_POR_BLOQUE;
+      if (fin > cantidad)
       {
-         std::cout << std::setw(4) << *(*(matriz + i) + j);
+         fin = cantidad;
+      }
+      // Solo cuando hay varios bloques se dice qué columnas muestra cada uno (numeradas desde 1)
+      if (cantidad > COLUMNAS_POR_BLOQUE)
+      {
+         if (inicio > 0)
+         {
+            std::cout << std::endl;   // una línea en blanco separa un bloque del anterior
+         }
+         std::cout << "Columnas " << inicio + 1 << " a " << fin << ":" << std::endl;
+      }
+
+      // Encabezado, fila 1: la cifra de las decenas de cada columna (en blanco del 1 al 9). Si el bloque
+      // no llega a la columna 10, esa fila estaría vacía y no se muestra
+      if (fin >= 10)
+      {
+         std::cout << margen;
+         for (int j = inicio; j < fin; j++)
+         {
+            int numero = j + 1;   // la columna j muestra al vértice j + 1
+            if (j > inicio && j % 10 == 0)
+            {
+               std::cout << ' ';   // separador cada 10 columnas (antes de la 11, la 21, ...)
+            }
+            if (numero < 10)
+            {
+               std::cout << ' ';
+            }
+            else
+            {
+               std::cout << (numero / 10) % 10;   // con 3 cifras (100 o más) se muestra la de las decenas
+            }
+         }
+         std::cout << std::endl;
+      }
+
+      // Encabezado, fila 2: la cifra de las unidades de cada columna
+      std::cout << margen;
+      for (int j = inicio; j < fin; j++)
+      {
+         if (j > inicio && j % 10 == 0)
+         {
+            std::cout << ' ';
+         }
+         std::cout << (j + 1) % 10;
       }
       std::cout << std::endl;
+
+      // Una fila por vértice: su número y una celda por columna del bloque
+      for (int i = 0; i < cantidad; i++)
+      {
+         std::cout << std::setw(anchoNumero) << i + 1 << "  ";
+         for (int j = inicio; j < fin; j++)
+         {
+            if (j > inicio && j % 10 == 0)
+            {
+               std::cout << ' ';
+            }
+            // Aritmética de punteros (regla 18): fila i, columna j de la matriz
+            std::cout << (*(*(matriz + i) + j) == 1 ? "1" : "·");
+         }
+         std::cout << std::endl;
+      }
+   }
+
+   // Leyenda "N = nombre" en dos columnas, llenando primero la de la izquierda de arriba hacia abajo.
+   // Cada columna mide ANCHO_LEYENDA; las cédulas, NRC y aulas no llevan tildes, así que size()
+   // coincide con lo que se ve en pantalla
+   std::cout << std::endl;
+   int filas = (cantidad + 1) / 2;   // la izquierda lleva una más si la cantidad es impar
+   for (int f = 0; f < filas; f++)
+   {
+      std::ostringstream izquierda;
+      izquierda << std::setw(anchoNumero) << f + 1 << " = " << *(nombres + f);
+      std::string texto = izquierda.str();
+      int derecha = f + filas;   // el vértice que va a la derecha en esta fila
+      if (derecha < cantidad)
+      {
+         // Se completa la columna izquierda con espacios (al menos uno si el nombre fuera muy largo)
+         int relleno = ANCHO_LEYENDA - static_cast<int>(texto.size());
+         texto += std::string(relleno > 0 ? relleno : 1, ' ');
+         std::cout << texto << std::setw(anchoNumero) << derecha + 1 << " = " << *(nombres + derecha) << std::endl;
+      }
+      else
+      {
+         std::cout << texto << std::endl;   // sin pareja a la derecha: no se agregan espacios al final
+      }
    }
 }
 

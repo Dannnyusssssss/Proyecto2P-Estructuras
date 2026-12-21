@@ -277,3 +277,70 @@ TEST_CASE("TablaHashAbierta_destructor_noLiberaDatos")
    delete a;
    delete b;
 }
+
+// ---------------------------------------------------------------------
+// Consultas por cubeta (paso 47)
+// ---------------------------------------------------------------------
+
+// Verifica contarEnCubeta y obtenerDeCubeta con una tabla de 1 cubeta, donde todo choca en la 0:
+// la cadena tiene los 3 elementos y la cabeza es el último insertado (se inserta al inicio).
+// Las posiciones y los k fuera de rango dan 0 y nullptr.
+TEST_CASE("TablaHashAbierta_contarYObtenerDeCubeta_unaCubeta")
+{
+   TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>(1);
+   ElementoPrueba* a = new ElementoPrueba("1710034065-2026-11-10-07:00");
+   ElementoPrueba* b = new ElementoPrueba("0926687856-2026-11-10-07:00");
+   ElementoPrueba* c = new ElementoPrueba("0502341175-2026-11-10-09:00");
+   tabla->insertar(a);
+   tabla->insertar(b);
+   tabla->insertar(c);
+   CHECK(tabla->contarEnCubeta(0) == 3);
+   CHECK(tabla->obtenerDeCubeta(0, 0) == c);   // cabeza: el último insertado
+   CHECK(tabla->obtenerDeCubeta(0, 1) == b);
+   CHECK(tabla->obtenerDeCubeta(0, 2) == a);   // el primero quedó al final
+   CHECK(tabla->obtenerDeCubeta(0, 3) == nullptr);    // la cadena tiene solo 3
+   CHECK(tabla->obtenerDeCubeta(0, -1) == nullptr);
+   CHECK(tabla->obtenerDeCubeta(1, 0) == nullptr);    // no existe la cubeta 1
+   CHECK(tabla->obtenerDeCubeta(-1, 0) == nullptr);
+   CHECK(tabla->contarEnCubeta(1) == 0);
+   CHECK(tabla->contarEnCubeta(-1) == 0);
+   CHECK(tabla->cubetaMasLlena() == 0);
+   delete tabla;
+   delete a;
+   delete b;
+   delete c;
+}
+
+// Verifica que en una tabla vacía todas las cubetas tengan 0 elementos y que cubetaMasLlena dé -1.
+TEST_CASE("TablaHashAbierta_cubetaMasLlena_vacia")
+{
+   TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
+   CHECK(tabla->cubetaMasLlena() == -1);
+   CHECK(tabla->contarEnCubeta(0) == 0);
+   CHECK(tabla->contarEnCubeta(10) == 0);
+   CHECK(tabla->obtenerDeCubeta(0, 0) == nullptr);
+   delete tabla;
+}
+
+// Verifica cubetaMasLlena con 11 cubetas: con un solo elemento es su cubeta; con dos elementos en
+// cubetas distintas (empate 1 a 1) gana la de número menor; quitar un elemento actualiza el conteo.
+TEST_CASE("TablaHashAbierta_cubetaMasLlena_empateYQuitar")
+{
+   TablaHashAbierta<ElementoPrueba>* tabla = new TablaHashAbierta<ElementoPrueba>();
+   ElementoPrueba* a = new ElementoPrueba("1710034065-2026-11-10-07:00");
+   ElementoPrueba* b = new ElementoPrueba("1710034065-2026-11-10-09:00");
+   int posA = tabla->funcionHash(a->getClave());
+   int posB = tabla->funcionHash(b->getClave());
+   REQUIRE(posA != posB);   // casillas 2 y 8: las pruebas siguientes necesitan dos distintas
+   tabla->insertar(a);
+   CHECK(tabla->cubetaMasLlena() == posA);
+   CHECK(tabla->contarEnCubeta(posA) == 1);
+   tabla->insertar(b);
+   CHECK(tabla->cubetaMasLlena() == (posA < posB ? posA : posB));   // empate: la de número menor
+   tabla->quitar(a->getClave());
+   CHECK(tabla->contarEnCubeta(posA) == 0);
+   CHECK(tabla->cubetaMasLlena() == posB);
+   delete tabla;
+   delete a;
+   delete b;
+}

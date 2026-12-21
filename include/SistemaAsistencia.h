@@ -76,15 +76,21 @@ public:
 
    // Muestra todas las asistencias, o "No hay asistencias registradas." si no hay ninguna.
    // Desde el paso 40 (decisión 61) salen ordenadas por fecha y hora de inicio de la franja (Shellsort).
-   void mostrarAsistencias(void) const;
+   // Paso 47: fechaActual y horaActual son el reloj que lee Menu (el sistema no lo lee); con ellos, una
+   // salida que falta dice "pendiente" o "no la marcó" (ver Asistencia::mostrar). horaActual solo se
+   // consulta. Sin ellos (por defecto) la salida que falta sale como "--:--".
+   void mostrarAsistencias(std::string fechaActual = "", Hora* horaActual = nullptr) const;
 
    // Muestra las asistencias de esa cédula, o un mensaje si no tiene ninguna.
    // Desde el paso 40 (decisión 61) salen ordenadas por fecha y hora de inicio de la franja (Shellsort).
-   void mostrarAsistenciaProfesor(std::string cedula) const;
+   // Paso 47: fechaActual y horaActual, igual que en mostrarAsistencias.
+   void mostrarAsistenciaProfesor(std::string cedula, std::string fechaActual = "",
+                                  Hora* horaActual = nullptr) const;
 
    // Agregado en el paso 42 (decisión 64): muestra las asistencias en el orden en que se registraron (el de la
    // lista), o "No hay asistencias registradas.". Es el «antes» de la consulta «Asistencias en orden».
-   void mostrarAsistenciasRegistro(void) const;
+   // Paso 47: fechaActual y horaActual, igual que en mostrarAsistencias.
+   void mostrarAsistenciasRegistro(std::string fechaActual = "", Hora* horaActual = nullptr) const;
 
    // Agregado en el paso 42 (decisión 64): devuelve cuántas comparaciones hace Shellsort para ordenar todas las
    // asistencias por fecha y hora (0 si hay una o ninguna). Ordena una copia de los punteros: la lista no cambia.
@@ -149,6 +155,9 @@ public:
 
    // Agregado en la ampliación (decisión 37): muestra el hash abierto de asistencias con sus
    // cubetas y cadenas, o un mensaje si no hay asistencias.
+   // Formato del paso 47 (entra en 72 columnas): un resumen (casillas, asistencias, factor de carga con
+   // 2 decimales y casilla más llena) y luego cada casilla en su bloque, "Casilla 03 (2 asistencias)" con
+   // una línea corta por asistencia ("  cédula · fecha · hora de inicio"), o "Casilla 05 (vacía)".
    void mostrarHashAsistencias(void) const;
 
    // Agregado en la ampliación (decisión 37): indica si el aula está ocupada en la franja que
@@ -257,6 +266,10 @@ private:
    // grafo. Cinco dígitos son un NRC ("12345" -> "NRC 12345") si ese vértice existe; si no, se toma como
    // cédula o aula, en mayúsculas ("a-101" -> "A-101"). Solo consulta el grafo recibido.
    std::string verticeDe(const Grafo* grafo, std::string texto) const;
+
+   // Método privado auxiliar (paso 47): devuelve el número de una casilla del hash con al menos dos cifras
+   // (3 -> "03", 12 -> "12"), para alinear los bloques de mostrarHashAsistencias.
+   std::string numeroCasilla(int posicion) const;
 
 
 };

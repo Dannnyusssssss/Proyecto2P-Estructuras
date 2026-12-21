@@ -66,6 +66,20 @@ public:
    // Devuelve el factor de carga: elementos / cubetas (promedio de elementos por cadena).
    double factorCarga(void) const;
 
+   // Agregados en el paso 47: dejan ver cada cubeta por dentro sin conocer su cadena, para que quien
+   // muestra la tabla arme su propio formato (por ejemplo, una asistencia como "cédula · fecha · hora").
+
+   // Devuelve cuántos elementos tiene la cadena de esa cubeta, o 0 si la posición está fuera de rango.
+   int contarEnCubeta(int posicion) const;
+
+   // Devuelve el elemento número k (0 = cabeza) de la cadena de esa cubeta, o nullptr si la posición o
+   // k están fuera de rango. Quien lo recibe no debe liberarlo.
+   T* obtenerDeCubeta(int posicion, int k) const;
+
+   // Devuelve la cubeta con la cadena más larga (si empatan, la de número menor), o -1 si la tabla
+   // no tiene elementos.
+   int cubetaMasLlena(void) const;
+
 protected:
 private:
    Nodo<T>** cubetas;   // arreglo dinámico de cabezas de cadena, una por cubeta (la tabla es su dueña)
@@ -243,6 +257,62 @@ template<typename T>
 double TablaHashAbierta<T>::factorCarga(void) const
 {
    return static_cast<double>(cantidad) / capacidad;
+}
+
+// Agregado en el paso 47.
+// Recorre solo la cadena de esa cubeta contando sus nodos.
+template<typename T>
+int TablaHashAbierta<T>::contarEnCubeta(int posicion) const
+{
+   if (posicion < 0 || posicion >= capacidad)
+   {
+      return 0;   // no existe esa cubeta
+   }
+   int total = 0;
+   Nodo<T>* actual = *(cubetas + posicion);   // cabeza de la cadena (nullptr si está vacía)
+   while (actual != nullptr)
+   {
+      total++;
+      actual = actual->getSiguiente();
+   }
+   return total;
+}
+
+// Agregado en el paso 47.
+// Avanza k nodos desde la cabeza de la cadena; si la cadena se acaba antes, k estaba fuera de rango.
+template<typename T>
+T* TablaHashAbierta<T>::obtenerDeCubeta(int posicion, int k) const
+{
+   if (posicion < 0 || posicion >= capacidad || k < 0)
+   {
+      return nullptr;
+   }
+   Nodo<T>* actual = *(cubetas + posicion);
+   for (int i = 0; i < k && actual != nullptr; i++)
+   {
+      actual = actual->getSiguiente();
+   }
+   return (actual != nullptr) ? actual->getDato() : nullptr;   // el dato sigue siendo de su lista
+}
+
+// Agregado en el paso 47.
+// Cuenta cada cadena y se queda con la primera más larga (el > estricto deja la de número menor al empatar).
+template<typename T>
+int TablaHashAbierta<T>::cubetaMasLlena(void) const
+{
+   if (cantidad == 0)
+   {
+      return -1;   // todas las cadenas están vacías
+   }
+   int mejor = 0;
+   for (int i = 1; i < capacidad; i++)
+   {
+      if (contarEnCubeta(i) > contarEnCubeta(mejor))
+      {
+         mejor = i;
+      }
+   }
+   return mejor;
 }
 
 #endif

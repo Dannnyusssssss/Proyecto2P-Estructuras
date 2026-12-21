@@ -188,8 +188,9 @@ TEST_CASE("Grafo_crecer_conservaTodo")
    delete grafo;
 }
 
-// Verifica la matriz impresa: encabezado con los números de columna, nombres alineados y casillas
-// simétricas. El grafo vacío lo avisa.
+// Verifica la matriz impresa (formato del paso 47): vértices numerados desde 1, celdas de un carácter
+// ("1" o "·") simétricas, solo la fila de unidades en el encabezado (ninguna columna llega a 10) y la
+// leyenda "N = nombre" debajo, en dos columnas de 36. El grafo vacío lo avisa.
 TEST_CASE("Grafo_mostrarMatriz_formato")
 {
    Grafo* grafo = new Grafo();
@@ -209,9 +210,123 @@ TEST_CASE("Grafo_mostrarMatriz_formato")
       impreso = captura.texto();
    }
    CHECK(vacio == "(grafo vacío)\n");
-   CHECK(impreso == "                 0   1\n"
-                    "  0 1710034065   0   1\n"
-                    "  1 C-301        1   0\n");
+   CHECK(impreso == "    12\n"
+                    " 1  ·1\n"
+                    " 2  1·\n"
+                    "\n"
+                    " 1 = 1710034065                      2 = C-301\n");
+   delete grafo;
+}
+
+// Clase auxiliar de prueba (paso 47): mide lo que ocupa en pantalla cada línea de un texto y arma grafos
+// grandes para probar el ancho de la matriz.
+class MedidaMatriz
+{
+public:
+   // Devuelve cuántas columnas ocupa la línea más larga del texto. En UTF-8 cada carácter empieza con un
+   // byte que NO es de continuación (los de continuación son 10xxxxxx, de 0x80 a 0xBF), así que "·"
+   // (2 bytes) y "ó" cuentan como una sola columna.
+   static int anchoMaximo(const std::string& texto)
+   {
+      int maximo = 0;
+      int actual = 0;
+      for (std::string::size_type i = 0; i < texto.size(); i++)
+      {
+         unsigned char byte = static_cast<unsigned char>(texto[i]);
+         if (byte == '\n')
+         {
+            actual = 0;   // empieza otra línea
+         }
+         else if (byte < 0x80 || byte > 0xBF)
+         {
+            actual++;     // primer byte de un carácter
+            if (actual > maximo)
+            {
+               maximo = actual;
+            }
+         }
+      }
+      return maximo;
+   }
+
+   // Crea un grafo con cantidad vértices con nombre de cédula (10 caracteres, lo más ancho del sistema)
+   // y une cada vértice con el siguiente, en cadena. Quien llama lo libera.
+   static Grafo* cadena(int cantidad)
+   {
+      Grafo* grafo = new Grafo();
+      for (int i = 0; i < cantidad; i++)
+      {
+         grafo->agregarVertice(std::to_string(1700000000 + i));
+         if (i > 0)
+         {
+            grafo->agregarArista(std::to_string(1700000000 + i - 1), std::to_string(1700000000 + i));
+         }
+      }
+      return grafo;
+   }
+
+   // Captura lo que imprime mostrarMatriz.
+   static std::string matriz(const Grafo* grafo)
+   {
+      CapturaSalidaGrafo captura;
+      grafo->mostrarMatriz();
+      return captura.texto();
+   }
+};
+
+// Verifica el encabezado en dos filas con 12 vértices: arriba las decenas (en blanco del 1 al 9) y
+// abajo las unidades, con un espacio entre la columna 10 y la 11. También la primera y la última fila
+// (la cadena une 1-2 y 11-12) y la leyenda: 6 filas, con el 1 a la izquierda y el 7 a la derecha.
+TEST_CASE("Grafo_mostrarMatriz_encabezadoDosFilas")
+{
+   Grafo* grafo = MedidaMatriz::cadena(12);
+   std::string impreso = MedidaMatriz::matriz(grafo);
+   CHECK(impreso.find("             1 11\n"
+                      "    1234567890 12\n"
+                      " 1  ·1········ ··\n") == 0);
+   CHECK(impreso.find("12  ·········· 1·\n") != std::string::npos);
+   CHECK(impreso.find(" 1 = 1700000000                      7 = 1700000006\n") != std::string::npos);
+   CHECK(impreso.find(" 6 = 1700000005                     12 = 1700000011\n") != std::string::npos);
+   delete grafo;
+}
+
+// Verifica la leyenda con una cantidad impar (3 vértices): la columna izquierda lleva uno más y la
+// última fila no tiene pareja ni espacios al final.
+TEST_CASE("Grafo_mostrarMatriz_leyendaImpar")
+{
+   Grafo* grafo = MedidaMatriz::cadena(3);
+   std::string impreso = MedidaMatriz::matriz(grafo);
+   CHECK(impreso.find(" 1 = 1700000000                      3 = 1700000002\n"
+                      " 2 = 1700000001\n") != std::string::npos);
+   delete grafo;
+}
+
+// Verifica el límite de 40 vértices: un solo bloque (sin "Columnas"), la columna 40 en el encabezado y
+// ninguna línea más ancha que 72 columnas.
+TEST_CASE("Grafo_mostrarMatriz_cuarentaVerticesEntraEn72")
+{
+   Grafo* grafo = MedidaMatriz::cadena(40);
+   std::string impreso = MedidaMatriz::matriz(grafo);
+   CHECK(impreso.find("Columnas") == std::string::npos);
+   CHECK(impreso.find("    1234567890 1234567890 1234567890 1234567890\n") != std::string::npos);
+   CHECK(impreso.find("40  ·········· ·········· ·········· ········1·\n") != std::string::npos);
+   CHECK(MedidaMatriz::anchoMaximo(impreso) <= 72);
+   delete grafo;
+}
+
+// Verifica que con 45 vértices la matriz se parta en dos bloques de columnas (1 a 40 y 41 a 45), que
+// cada bloque tenga todas las filas, que el segundo encabezado diga 41 a 45 y que todo entre en 72.
+TEST_CASE("Grafo_mostrarMatriz_masDe40EnBloques")
+{
+   Grafo* grafo = MedidaMatriz::cadena(45);
+   std::string impreso = MedidaMatriz::matriz(grafo);
+   CHECK(impreso.find("Columnas 1 a 40:\n") == 0);
+   CHECK(impreso.find("\nColumnas 41 a 45:\n"
+                      "    44444\n"
+                      "    12345\n"
+                      " 1  ·····\n") != std::string::npos);
+   CHECK(impreso.find("45  ···1·\n") != std::string::npos);   // la 45 se une solo con la 44
+   CHECK(MedidaMatriz::anchoMaximo(impreso) <= 72);
    delete grafo;
 }
 

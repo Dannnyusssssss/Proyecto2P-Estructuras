@@ -217,6 +217,10 @@ Opción ›
   3. Asignar clase: se elige una de las 7 franjas (`1  07:00 - 09:00`) y se escriben el aula y el NRC.
   4. Ver todas las asistencias, ordenadas por fecha y hora.
   5. Ver asistencias de un profesor.
+
+  En los listados de asistencias, una salida que falta dice «pendiente» si su ventana de salida todavía no termina
+  (es de hoy y no pasaron los 10 minutos tras el fin de la franja), o «no la marcó» si ya terminó; en ese caso el
+  estado se muestra como «Incompleta».
 - **Registro de asistencia** (estado: «Hoy: día laborable», «Hoy: feriado (nombre)» o «Hoy: fin de semana»): se pide
   la cédula una sola vez (queda en la sección: `REGISTRO DE ASISTENCIA · 1710034065`) y luego: 1 Marcar entrada ·
   2 Marcar salida · 3 Ver mis asistencias. La fecha y la hora salen del reloj.
@@ -231,11 +235,15 @@ Opción ›
      comparaciones hizo cada uno.
   4. Asistencias en orden (Shellsort por fecha y hora): las asistencias antes (en el orden en que se registraron) y
      después de ordenar, con el número de comparaciones.
-  5. Tabla de asistencias (hash abierto): cada cubeta con su cadena.
+  5. Tabla de asistencias (hash abierto): un resumen (capacidad, asistencias, factor de carga y casilla más llena)
+     y luego cada casilla en su bloque, «Casilla 03 (6 asistencias)», con una línea por asistencia
+     (`cédula · fecha · hora de inicio`); las vacías, en una sola línea: «Casilla 05 (vacía)».
   6. Ocupación de aulas (hash cerrado): la tabla (cada casilla dice si el aula quedó «en su casilla» o si «se movió
      por colisión») y, si se responde s a «¿Consultar un aula?», la consulta de un aula en una franja.
   7. Relación profesores, NRC y aulas (grafo): matriz, conexiones y grupos; BFS, DFS y camino desde una cédula, un
-     NRC (5 dígitos) o un aula. En la ventana, cada grupo va de un color y un clic en un vértice resalta lo que
+     NRC (5 dígitos) o un aula. La matriz numera los vértices, usa una celda por carácter (`1` conectados, `·` no),
+     lleva el número de cada columna en dos filas (decenas y unidades) y debajo la leyenda `N = nombre`; con más de
+     40 vértices se parte en bloques de columnas. En la ventana, cada grupo va de un color y un clic en un vértice resalta lo que
      alcanza su BFS.
 
 ## Ventana gráfica

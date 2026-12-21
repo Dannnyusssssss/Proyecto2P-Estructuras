@@ -372,7 +372,11 @@ void Menu::menuAdministrador(void)
                    << Pantalla::titulo("Todas las asistencias, por fecha y hora de inicio (" +
                                        Pantalla::contar(sistema->getCantidadAsistencias(), "asistencia",
                                                         "asistencias") + ")");
-         sistema->mostrarAsistencias();
+         // Paso 47: el reloj lo lee el menú y se lo pasa al sistema, para que cada salida que falta diga
+         // "pendiente" (todavía se puede marcar) o "no la marcó" (su ventana ya pasó)
+         Hora* ahora = obtenerHoraActual();   // objeto nuevo: el menú es su dueño
+         sistema->mostrarAsistencias(obtenerFechaActual(), ahora);
+         delete ahora;
       }
       else   // opcion == 5: Teclado no deja elegir nada fuera del 0 al 5
       {
@@ -385,7 +389,9 @@ void Menu::menuAdministrador(void)
          }
          std::cout << std::endl
                    << Pantalla::titulo("Asistencias del profesor " + cedula + ", por fecha y hora de inicio");
-         sistema->mostrarAsistenciaProfesor(cedula);
+         Hora* ahora = obtenerHoraActual();   // paso 47: reloj para las salidas que faltan; el menú la libera
+         sistema->mostrarAsistenciaProfesor(cedula, obtenerFechaActual(), ahora);
+         delete ahora;
       }
    }
 }
@@ -508,7 +514,9 @@ void Menu::menuProfesor(void)
          // Usa la cédula guardada al entrar, sin volver a pedirla
          std::cout << std::endl
                    << Pantalla::titulo("Asistencias del profesor " + cedula + ", por fecha y hora de inicio");
-         sistema->mostrarAsistenciaProfesor(cedula);
+         Hora* ahora = obtenerHoraActual();   // paso 47: reloj para las salidas que faltan; el menú la libera
+         sistema->mostrarAsistenciaProfesor(cedula, obtenerFechaActual(), ahora);
+         delete ahora;
       }
    }
 }
@@ -872,10 +880,14 @@ void Menu::menuEstructuras(void)
             std::cout << "No hay asistencias registradas." << std::endl;
             continue;
          }
+         // Paso 47: el mismo reloj para las dos listas, así una salida no cambia de texto entre una y otra
+         std::string hoy = obtenerFechaActual();
+         Hora* ahora = obtenerHoraActual();   // objeto nuevo: el menú es su dueño
          std::cout << "Antes (en el orden en que se registraron):" << std::endl;
-         sistema->mostrarAsistenciasRegistro();
+         sistema->mostrarAsistenciasRegistro(hoy, ahora);
          std::cout << std::endl << "Después (por fecha y hora de inicio de la franja):" << std::endl;
-         sistema->mostrarAsistencias();
+         sistema->mostrarAsistencias(hoy, ahora);
+         delete ahora;
       }
       else if (opcion == 5)
       {

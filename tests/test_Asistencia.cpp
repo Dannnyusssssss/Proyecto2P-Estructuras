@@ -450,6 +450,142 @@ TEST_CASE("Asistencia_mostrar_vacia")
 }
 
 // ---------------------------------------------------------------------
+// Salida pendiente o no marcada (paso 47)
+// ---------------------------------------------------------------------
+
+// Verifica salidaPendiente el mismo día en la franja 07:00-09:00: la ventana de salida termina a las
+// 09:10 (incluida), así que antes de ese minuto la salida está pendiente y después ya no.
+TEST_CASE("Asistencia_salidaPendiente_mismoDia")
+{
+   Asistencia* a = AyudaAsistencia::crear("07:00");
+   AyudaAsistencia::entrada(a, "07:05");
+   Hora* clase = new Hora("08:00");      // en plena clase
+   Hora* ultimo = new Hora("09:10");     // último minuto de la ventana de salida
+   Hora* tarde = new Hora("09:11");      // un minuto después: ya no se puede marcar
+   CHECK(a->salidaPendiente("2026-11-10", clase));
+   CHECK(a->salidaPendiente("2026-11-10", ultimo));
+   CHECK_FALSE(a->salidaPendiente("2026-11-10", tarde));
+   delete clase;
+   delete ultimo;
+   delete tarde;
+   delete a;
+}
+
+// Verifica el límite con la última franja (19:00-21:00): la ventana termina a las 21:10.
+TEST_CASE("Asistencia_salidaPendiente_ultimaFranja")
+{
+   Asistencia* a = AyudaAsistencia::crear("19:00");
+   AyudaAsistencia::entrada(a, "19:02");
+   Hora* ultimo = new Hora("21:10");
+   Hora* tarde = new Hora("21:11");
+   CHECK(a->salidaPendiente("2026-11-10", ultimo));
+   CHECK_FALSE(a->salidaPendiente("2026-11-10", tarde));
+   delete ultimo;
+   delete tarde;
+   delete a;
+}
+
+// Verifica la comparación de fechas: si hoy es un día después de la clase, la salida ya no está pendiente
+// aunque la hora sea temprana; si hoy es un día antes (reloj atrasado), la ventana todavía no llega.
+TEST_CASE("Asistencia_salidaPendiente_otraFecha")
+{
+   Asistencia* a = AyudaAsistencia::crear("07:00");   // asistencia del 2026-11-10
+   AyudaAsistencia::entrada(a, "07:05");
+   Hora* temprano = new Hora("06:00");
+   Hora* noche = new Hora("23:00");
+   CHECK_FALSE(a->salidaPendiente("2026-11-11", temprano));   // al día siguiente
+   CHECK_FALSE(a->salidaPendiente("2027-01-04", temprano));   // otro año
+   CHECK(a->salidaPendiente("2026-11-09", noche));            // el día anterior
+   delete temprano;
+   delete noche;
+   delete a;
+}
+
+// Verifica que solo una asistencia con entrada y sin salida pueda tener la salida pendiente, y que
+// sin hora de referencia (nullptr) la respuesta sea false.
+TEST_CASE("Asistencia_salidaPendiente_estadosYNulo")
+{
+   Asistencia* sinRegistro = AyudaAsistencia::crear("07:00");
+   Asistencia* completa = AyudaAsistencia::crear("07:00");
+   Asistencia* conEntrada = AyudaAsistencia::crear("07:00");
+   AyudaAsistencia::entrada(completa, "07:05");
+   AyudaAsistencia::salida(completa, "09:03");
+   AyudaAsistencia::entrada(conEntrada, "07:05");
+   Hora* clase = new Hora("08:00");
+   CHECK_FALSE(sinRegistro->salidaPendiente("2026-11-10", clase));   // no hay entrada
+   CHECK_FALSE(completa->salidaPendiente("2026-11-10", clase));      // ya marcó la salida
+   CHECK_FALSE(conEntrada->salidaPendiente("2026-11-10", nullptr));  // sin reloj no se puede decidir
+   delete clase;
+   delete sinRegistro;
+   delete completa;
+   delete conEntrada;
+}
+
+// Verifica mostrar con el reloj cuando la ventana de salida sigue abierta: la salida dice "pendiente"
+// y el estado sigue siendo "Entrada registrada".
+TEST_CASE("Asistencia_mostrarConReloj_pendiente")
+{
+   Asistencia* a = AyudaAsistencia::crear("07:00");
+   AyudaAsistencia::entrada(a, "07:05");
+   Hora* ahora = new Hora("08:30");
+   std::string impreso;
+   {
+      CapturaSalidaAsistencia captura;
+      a->mostrar("2026-11-10", ahora);
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+                    "Salida: pendiente | Estado: Entrada registrada\n");
+   delete ahora;
+   delete a;
+}
+
+// Verifica mostrar con el reloj cuando la ventana de salida ya pasó: la salida dice "no la marcó"
+// y el estado se muestra como "Incompleta".
+TEST_CASE("Asistencia_mostrarConReloj_noLaMarco")
+{
+   Asistencia* a = AyudaAsistencia::crear("07:00");
+   AyudaAsistencia::entrada(a, "07:05");
+   Hora* ahora = new Hora("09:11");
+   std::string impreso;
+   {
+      CapturaSalidaAsistencia captura;
+      a->mostrar("2026-11-10", ahora);
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+                    "Salida: no la marcó | Estado: Incompleta\n");
+   delete ahora;
+   delete a;
+}
+
+// Verifica que con el reloj una asistencia completa se muestre igual que siempre, y que sin reloj
+// (nullptr) la salida que falta siga saliendo como "--:--".
+TEST_CASE("Asistencia_mostrarConReloj_completaYSinReloj")
+{
+   Asistencia* completa = AyudaAsistencia::crear("07:00");
+   Asistencia* conEntrada = AyudaAsistencia::crear("07:00");
+   AyudaAsistencia::entrada(completa, "07:05");
+   AyudaAsistencia::salida(completa, "09:03");
+   AyudaAsistencia::entrada(conEntrada, "07:05");
+   Hora* ahora = new Hora("12:00");
+   std::string impreso;
+   {
+      CapturaSalidaAsistencia captura;
+      completa->mostrar("2026-11-10", ahora);
+      conEntrada->mostrar("2026-11-10", nullptr);
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+                    "Salida: 09:03 | Estado: Completa\n"
+                    "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+                    "Salida: --:-- | Estado: Entrada registrada\n");
+   delete ahora;
+   delete completa;
+   delete conEntrada;
+}
+
+// ---------------------------------------------------------------------
 // Interfaces y destructor
 // ---------------------------------------------------------------------
 

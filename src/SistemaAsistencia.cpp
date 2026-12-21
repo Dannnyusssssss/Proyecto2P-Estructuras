@@ -15,6 +15,8 @@
 #include "Feriados.h"
 #include "Ordenamiento.h"
 #include <iostream>
+#include <sstream>   // paso 47: armar números con formato sin tocar std::cout
+#include <iomanip>   // paso 47: setw, setfill y setprecision
 
 ////////////////////////////////////////////////////////////////////////
 // Name:       SistemaAsistencia::SistemaAsistencia()
@@ -361,8 +363,9 @@ bool SistemaAsistencia::registrarSalida(std::string cedula, std::string fecha, H
 // Return:     void
 ////////////////////////////////////////////////////////////////////////
 
-// Muestra todas las asistencias en el orden en que se registraron.
-void SistemaAsistencia::mostrarAsistencias(void) const
+// Muestra todas las asistencias ordenadas por fecha y hora de inicio. fechaActual y horaActual
+// (paso 47) solo se pasan a cada asistencia para que diga si su salida está pendiente.
+void SistemaAsistencia::mostrarAsistencias(std::string fechaActual, Hora* horaActual) const
 {
    if (asistencias->estaVacia())
    {
@@ -382,7 +385,7 @@ void SistemaAsistencia::mostrarAsistencias(void) const
    Ordenamiento::shellsort(arreglo, total);
    for (int i = 0; i < total; i++)
    {
-      (*(arreglo + i))->mostrar();
+      (*(arreglo + i))->mostrar(fechaActual, horaActual);   // con el reloj que trajo Menu (paso 47)
    }
    delete[] arreglo;   // solo el arreglo de punteros
 }
@@ -395,8 +398,10 @@ void SistemaAsistencia::mostrarAsistencias(void) const
 // Return:     void
 ////////////////////////////////////////////////////////////////////////
 
-// Recorre las asistencias y muestra solo las de esa cédula.
-void SistemaAsistencia::mostrarAsistenciaProfesor(std::string cedula) const
+// Recorre las asistencias y muestra solo las de esa cédula. fechaActual y horaActual, como en
+// mostrarAsistencias (paso 47).
+void SistemaAsistencia::mostrarAsistenciaProfesor(std::string cedula, std::string fechaActual,
+                                                  Hora* horaActual) const
 {
    // Decisión 61: primero se juntan en un arreglo dinámico solo las asistencias de esa cédula, después Shellsort
    // las ordena por fecha y hora de inicio de la franja, y al final se libera el arreglo (no las asistencias).
@@ -416,7 +421,7 @@ void SistemaAsistencia::mostrarAsistenciaProfesor(std::string cedula) const
    Ordenamiento::shellsort(arreglo, cantidad);
    for (int i = 0; i < cantidad; i++)
    {
-      (*(arreglo + i))->mostrar();
+      (*(arreglo + i))->mostrar(fechaActual, horaActual);   // con el reloj que trajo Menu (paso 47)
    }
    bool encontro = cantidad > 0;   // indica si se mostró al menos una asistencia
    delete[] arreglo;               // solo el arreglo de punteros
@@ -607,8 +612,9 @@ bool SistemaAsistencia::existeAsistencia(std::string cedula, std::string fecha, 
    return hashAsistencias->buscar(clave) != nullptr;
 }
 
-// Agregado en la ampliación (decisión 37).
-// Muestra los datos generales de la tabla y luego cada cubeta con su cadena.
+// Agregado en la ampliación (decisión 37; formato del paso 47).
+// Muestra un resumen de la tabla y luego cada casilla (cubeta) con su cadena, una asistencia por línea.
+// Todas las líneas entran en 72 columnas: la más larga es la del resumen (unas 65).
 void SistemaAsistencia::mostrarHashAsistencias(void) const
 {
    if (hashAsistencias->getCantidad() == 0)
@@ -616,11 +622,51 @@ void SistemaAsistencia::mostrarHashAsistencias(void) const
       std::cout << "No hay asistencias registradas." << std::endl;
       return;
    }
+
+   // El factor de carga se arma aparte con 2 decimales, para no cambiar el formato de std::cout
+   std::ostringstream factor;
+   factor << std::fixed << std::setprecision(2) << hashAsistencias->factorCarga();
+
+   // Resumen: tamaño de la tabla, cuántas asistencias guarda y cuánto se llenó
+   int masLlena = hashAsistencias->cubetaMasLlena();   // hay al menos una asistencia: nunca es -1
+   int enMasLlena = hashAsistencias->contarEnCubeta(masLlena);
    std::cout << "Hash abierto de asistencias (encadenamiento)" << std::endl;
-   std::cout << "Asistencias: " << hashAsistencias->getCantidad()
-             << " | Cubetas: " << hashAsistencias->getCapacidad()
-             << " | Factor de carga: " << hashAsistencias->factorCarga() << std::endl;
-   hashAsistencias->mostrar();
+   std::cout << "Capacidad: " << hashAsistencias->getCapacidad() << " casillas · Asistencias: "
+             << hashAsistencias->getCantidad() << " · Factor de carga: " << factor.str() << std::endl;
+   std::cout << "Casilla más llena: " << numeroCasilla(masLlena) << " ("
+             << enMasLlena << (enMasLlena == 1 ? " asistencia" : " asistencias") << ")" << std::endl;
+   std::cout << std::endl;
+
+   // Un bloque por casilla: su número y cuántas tiene, y debajo cada asistencia de su cadena
+   for (int i = 0; i < hashAsistencias->getCapacidad(); i++)
+   {
+      int total = hashAsistencias->contarEnCubeta(i);
+      if (total == 0)
+      {
+         std::cout << "Casilla " << numeroCasilla(i) << " (vacía)" << std::endl;   // vacía: una sola línea
+         continue;
+      }
+      std::cout << "Casilla " << numeroCasilla(i) << " (" << total
+                << (total == 1 ? " asistencia" : " asistencias") << ")" << std::endl;
+      // En el orden de la cadena: la cabeza es la última que se insertó en esa casilla
+      for (int k = 0; k < total; k++)
+      {
+         Asistencia* asistencia = hashAsistencias->obtenerDeCubeta(i, k);
+         std::string inicio = (asistencia->getHoraInicioFranja() != nullptr)
+                                 ? asistencia->getHoraInicioFranja()->toString() : "--:--";
+         std::cout << "  " << asistencia->getCedulaProfesor() << " · " << asistencia->getFecha()
+                   << " · " << inicio << std::endl;
+      }
+   }
+}
+
+// Agregado en el paso 47.
+// Arma el número con al menos dos cifras ("03"), para que las casillas queden alineadas.
+std::string SistemaAsistencia::numeroCasilla(int posicion) const
+{
+   std::ostringstream texto;
+   texto << std::setw(2) << std::setfill('0') << posicion;   // stream propio: std::cout no cambia
+   return texto.str();
 }
 
 // Agregado en la ampliación (decisión 37).
@@ -699,8 +745,9 @@ void SistemaAsistencia::mostrarGrafo(bool ramasUnicode) const
    }
    Grafo* grafo = new Grafo();
    construirGrafo(grafo);
-   std::cout << "Matriz de adyacencia (1 = conectados: profesor y su NRC, NRC y su aula; "
-                "profesor y aula si la clase no tiene NRC):" << std::endl;
+   // Paso 47: la explicación va en dos líneas cortas para entrar en 72 columnas
+   std::cout << "Matriz de adyacencia: 1 = conectados, · = sin conexión." << std::endl;
+   std::cout << "Se conectan profesor y NRC, NRC y aula (o profesor y aula sin NRC)." << std::endl;
    grafo->mostrarMatriz();
    std::cout << "Grafo de profesores, NRC y aulas (cada vértice con sus conexiones):" << std::endl;
    grafo->imprimir(ramasUnicode);
@@ -963,14 +1010,19 @@ std::string SistemaAsistencia::verticeDe(const Grafo* grafo, std::string texto) 
 
 // Agregado en el paso 42 (decisión 64).
 // Muestra las asistencias tal como están en la lista: en el orden en que se registraron.
-void SistemaAsistencia::mostrarAsistenciasRegistro(void) const
+void SistemaAsistencia::mostrarAsistenciasRegistro(std::string fechaActual, Hora* horaActual) const
 {
    if (asistencias->estaVacia())
    {
       std::cout << "No hay asistencias registradas." << std::endl;
       return;
    }
-   asistencias->mostrarTodos();   // la lista las recorre de la cabeza a la cola
+   // Paso 47: se recorre con obtener(i) (de la cabeza a la cola, como mostrarTodos) para poder pasarle a
+   // cada asistencia el reloj que trajo Menu; mostrarTodos solo sabe llamar a mostrar() sin datos
+   for (int i = 0; i < asistencias->getTamanio(); i++)
+   {
+      asistencias->obtener(i)->mostrar(fechaActual, horaActual);
+   }
 }
 
 // Agregado en el paso 42 (decisión 64).

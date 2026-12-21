@@ -209,8 +209,16 @@ Hora* Asistencia::getHoraInicioFranja(void) const
 // Return:     void
 ////////////////////////////////////////////////////////////////////////
 
-// Imprime la asistencia en una línea con el formato acordado.
+// Imprime la asistencia en una línea con el formato acordado. Sin reloj de referencia: las horas
+// que faltan salen como "--:--" (el paso 47 agregó la versión con fecha y hora actuales).
 void Asistencia::mostrar(void) const
+{
+   mostrar("", nullptr);   // nullptr = no hay hora con qué comparar
+}
+
+// Agregado en el paso 47.
+// Imprime la asistencia en una línea; si falta la salida, dice si todavía se puede marcar o ya no.
+void Asistencia::mostrar(std::string fechaActual, Hora* horaActual) const
 {
    // Las horas que todavía no existen se muestran como "--:--" en lugar de acceder a nullptr
    std::string franja = (horaInicioFranja != nullptr) ? horaInicioFranja->toString() : "--:--";
@@ -222,6 +230,19 @@ void Asistencia::mostrar(void) const
    if (estado == ENTRADA_REGISTRADA)
    {
       textoEstado = "Entrada registrada";
+      // Con el reloj se puede saber qué pasa con la salida que falta
+      if (horaActual != nullptr)
+      {
+         if (salidaPendiente(fechaActual, horaActual))
+         {
+            salida = "pendiente";   // la ventana de salida sigue abierta o aún no llega
+         }
+         else
+         {
+            salida = "no la marcó";       // la ventana de salida ya terminó sin registro
+            textoEstado = "Incompleta";   // tuvo entrada pero nunca tendrá salida
+         }
+      }
    }
    else if (estado == COMPLETA)
    {
@@ -240,6 +261,37 @@ void Asistencia::mostrar(void) const
 // Purpose:    Implementation of Asistencia::estaCompleta()
 // Return:     bool
 ////////////////////////////////////////////////////////////////////////
+
+// Agregado en el paso 47.
+// Decide si la salida que falta todavía se puede marcar, comparando con la fecha y la hora que recibe
+// (la asistencia nunca lee el reloj: se lo pasa quien llama).
+bool Asistencia::salidaPendiente(std::string fechaActual, Hora* horaActual) const
+{
+   // Solo una asistencia con entrada y sin salida puede tener la salida pendiente
+   if (estado != ENTRADA_REGISTRADA || horaActual == nullptr)
+   {
+      return false;
+   }
+   // Las fechas AAAA-MM-DD se comparan como texto: con cero a la izquierda, el orden del texto es el
+   // mismo que el del calendario (2026-11-09 < 2026-11-10)
+   if (fecha < fechaActual)
+   {
+      return false;   // la clase fue un día anterior: su ventana de salida ya pasó
+   }
+   if (fecha > fechaActual)
+   {
+      return true;    // la clase es de un día posterior (reloj atrasado): su ventana aún no llega
+   }
+   // Mismo día. Sin hora de franja no se sabe cuándo termina la ventana: se considera pendiente
+   if (horaInicioFranja == nullptr)
+   {
+      return true;
+   }
+   // Fin de la ventana de salida = inicio + 2 h + 10 min (ej. 07:00 -> 09:10). Se incluye el último
+   // minuto, igual que en la regla de salida: a las 09:10 todavía se puede marcar
+   int finVentana = horaInicioFranja->getTotalMinutos() + MINUTOS_FIN_SALIDA;
+   return horaActual->getTotalMinutos() <= finVentana;
+}
 
 // Estado 2: entrada y salida registradas.
 bool Asistencia::estaCompleta(void) const

@@ -705,6 +705,85 @@ TEST_CASE("SistemaAsistencia_mostrarAsistenciaProfesor_filtraPorCedula")
    delete sistema;
 }
 
+// Verifica mostrarAsistencias con el reloj (paso 47): el mismo día, antes de las 09:10, la salida que falta
+// de la franja 07:00 está "pendiente"; al día siguiente dice "no la marcó" y el estado es "Incompleta".
+// La asistencia completa no cambia. La hora solo se consulta: la prueba la libera.
+TEST_CASE("SistemaAsistencia_mostrarAsistencias_conReloj")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-09", "07:05");   // lunes: sale a tiempo
+   AyudaSistema::salida(sistema, "1710034065", "2026-11-09", "09:02");
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");   // martes: sin salida
+   Hora* ahora = new Hora("08:00");
+   std::string mismoDia;
+   std::string diaSiguiente;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarAsistencias("2026-11-10", ahora);
+      mismoDia = captura.texto();
+   }
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarAsistencias("2026-11-11", ahora);
+      diaSiguiente = captura.texto();
+   }
+   CHECK(mismoDia == "2026-11-09 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | Salida: 09:02 | Estado: Completa\n"
+                     "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+                     "Salida: pendiente | Estado: Entrada registrada\n");
+   CHECK(diaSiguiente.find("2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+                           "Salida: no la marcó | Estado: Incompleta\n") != std::string::npos);
+   CHECK(diaSiguiente.find("Salida: 09:02 | Estado: Completa\n") != std::string::npos);
+   delete ahora;
+   delete sistema;
+}
+
+// Verifica mostrarAsistenciaProfesor con el reloj (paso 47): pasada la ventana de salida (09:11), la
+// asistencia sin salida dice "no la marcó"; sin reloj (por defecto) sigue diciendo "--:--".
+TEST_CASE("SistemaAsistencia_mostrarAsistenciaProfesor_conReloj")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");
+   Hora* ahora = new Hora("09:11");
+   std::string conReloj;
+   std::string sinReloj;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarAsistenciaProfesor("1710034065", "2026-11-10", ahora);
+      conReloj = captura.texto();
+   }
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarAsistenciaProfesor("1710034065");
+      sinReloj = captura.texto();
+   }
+   CHECK(conReloj.find("Salida: no la marcó | Estado: Incompleta\n") != std::string::npos);
+   CHECK(sinReloj.find("Salida: --:-- | Estado: Entrada registrada\n") != std::string::npos);
+   delete ahora;
+   delete sistema;
+}
+
+// Verifica mostrarAsistenciasRegistro con el reloj (paso 47): se muestran en el orden en que se registraron
+// (primero la del martes, luego la del lunes) y cada salida que falta se juzga por su propia fecha.
+TEST_CASE("SistemaAsistencia_mostrarAsistenciasRegistro_conReloj")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-10", "07:05");   // martes (hoy)
+   AyudaSistema::entrada(sistema, "1710034065", "2026-11-09", "07:05");   // lunes (ya pasó)
+   Hora* ahora = new Hora("08:00");
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarAsistenciasRegistro("2026-11-10", ahora);
+      impreso = captura.texto();
+   }
+   CHECK(impreso == "2026-11-10 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+                    "Salida: pendiente | Estado: Entrada registrada\n"
+                    "2026-11-09 | Cédula: 1710034065 | Franja: 07:00 | Entrada: 07:05 | "
+                    "Salida: no la marcó | Estado: Incompleta\n");
+   delete ahora;
+   delete sistema;
+}
+
 // Verifica el mensaje cuando la cédula no tiene asistencias.
 TEST_CASE("SistemaAsistencia_mostrarAsistenciaProfesor_sinRegistros")
 {
@@ -1104,7 +1183,9 @@ TEST_CASE("SistemaAsistencia_mostrarHashAsistencias_vacio")
    delete sistema;
 }
 
-// Verifica que mostrarHashAsistencias muestre la asistencia en su cubeta (la 2, ver funcionHash).
+// Verifica el formato de mostrarHashAsistencias (paso 47) con una asistencia, que cae en la casilla 2
+// (ver funcionHash): resumen con el factor de carga en 2 decimales (1/11 = 0.09), la casilla más llena,
+// el bloque de la casilla 2 con la asistencia en una línea corta y las demás casillas como "(vacía)".
 TEST_CASE("SistemaAsistencia_mostrarHashAsistencias_conAsistencia")
 {
    SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
@@ -1115,8 +1196,84 @@ TEST_CASE("SistemaAsistencia_mostrarHashAsistencias_conAsistencia")
       sistema->mostrarHashAsistencias();
       impreso = captura.texto();
    }
-   CHECK(impreso.find("Asistencias: 1 | Cubetas: 11") != std::string::npos);
-   CHECK(impreso.find("[02] -> 1710034065-2026-11-10-07:00\n") != std::string::npos);
+   CHECK(impreso == "Hash abierto de asistencias (encadenamiento)\n"
+                    "Capacidad: 11 casillas · Asistencias: 1 · Factor de carga: 0.09\n"
+                    "Casilla más llena: 02 (1 asistencia)\n"
+                    "\n"
+                    "Casilla 00 (vacía)\n"
+                    "Casilla 01 (vacía)\n"
+                    "Casilla 02 (1 asistencia)\n"
+                    "  1710034065 · 2026-11-10 · 07:00\n"
+                    "Casilla 03 (vacía)\n"
+                    "Casilla 04 (vacía)\n"
+                    "Casilla 05 (vacía)\n"
+                    "Casilla 06 (vacía)\n"
+                    "Casilla 07 (vacía)\n"
+                    "Casilla 08 (vacía)\n"
+                    "Casilla 09 (vacía)\n"
+                    "Casilla 10 (vacía)\n");
+   delete sistema;
+}
+
+// Clase auxiliar de prueba (paso 47): mide lo que ocupa en pantalla la línea más larga de un texto.
+// En UTF-8 solo los bytes de continuación (0x80 a 0xBF) no empiezan un carácter, así que "·" cuenta 1.
+class MedidaSistema
+{
+public:
+   static int anchoMaximo(const std::string& texto)
+   {
+      int maximo = 0;
+      int actual = 0;
+      for (std::string::size_type i = 0; i < texto.size(); i++)
+      {
+         unsigned char byte = static_cast<unsigned char>(texto[i]);
+         if (byte == '\n')
+         {
+            actual = 0;   // empieza otra línea
+         }
+         else if (byte < 0x80 || byte > 0xBF)
+         {
+            actual++;     // primer byte de un carácter
+            if (actual > maximo)
+            {
+               maximo = actual;
+            }
+         }
+      }
+      return maximo;
+   }
+};
+
+// Verifica mostrarHashAsistencias con 12 asistencias en 11 casillas: alguna casilla tiene que guardar
+// al menos 2 (principio del palomar), así que la casilla más llena se muestra en plural; el factor de
+// carga es 12/11 = 1.09; cada asistencia aparece una vez en su bloque y todo entra en 72 columnas.
+TEST_CASE("SistemaAsistencia_mostrarHashAsistencias_doceAsistencias")
+{
+   SistemaAsistencia* sistema = AyudaSistema::sistemaConFranja();
+   // 12 días laborables seguidos de noviembre de 2026 (sin fines de semana ni feriados)
+   std::string fechas[12] = {"2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13", "2026-11-16",
+                             "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-23", "2026-11-24"};
+   for (int i = 0; i < 12; i++)
+   {
+      REQUIRE(AyudaSistema::entrada(sistema, "1710034065", fechas[i], "07:05"));
+   }
+   std::string impreso;
+   {
+      CapturaSalidaSistema captura;
+      sistema->mostrarHashAsistencias();
+      impreso = captura.texto();
+   }
+   CHECK(impreso.find("Capacidad: 11 casillas · Asistencias: 12 · Factor de carga: 1.09\n") != std::string::npos);
+   // La línea de la casilla más llena termina en plural ("... (2 asistencias)" o más)
+   std::string::size_type inicio = impreso.find("Casilla más llena: ");
+   REQUIRE(inicio != std::string::npos);
+   std::string linea = impreso.substr(inicio, impreso.find('\n', inicio) - inicio);
+   CHECK(linea.find(" asistencias)") != std::string::npos);
+   for (int i = 0; i < 12; i++)
+   {
+      CHECK(impreso.find("  1710034065 · " + fechas[i] + " · 07:00\n") != std::string::npos);
+   }
+   CHECK(MedidaSistema::anchoMaximo(impreso) <= 72);
    delete sistema;
 }
 
@@ -1494,7 +1651,10 @@ TEST_CASE("SistemaAsistencia_mostrarGrafo_vacioYConFranja")
       impresoFranja = captura.texto();
    }
    CHECK(impresoVacio == "No hay profesores registrados.\n");
-   CHECK(impresoFranja.find("  0 1710034065   0   1\n  1 A-101        1   0\n") != std::string::npos);
+   // Matriz con el formato del paso 47: vértices numerados desde 1 y la leyenda debajo
+   CHECK(impresoFranja.find("    12\n 1  ·1\n 2  1·\n") != std::string::npos);
+   CHECK(impresoFranja.find(" 1 = 1710034065                      2 = A-101\n") != std::string::npos);
+   CHECK(MedidaSistema::anchoMaximo(impresoFranja) <= 72);
    CHECK(impresoFranja.find("1710034065\n└── A-101\n") != std::string::npos);
    CHECK(impresoFranja.find("Grupos que no comparten NRC ni aulas: 1\n") != std::string::npos);
    delete vacio;
